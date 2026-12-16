@@ -6,6 +6,7 @@ using UnityEngine;
 namespace TanksKombat2.Client.UI
 {
     // Client presentation view: a single player HUD entry (name, lives/ammo, wins, status text).
+    // The status text doubles as a host-only ping display when ping rendering is enabled.
     public class PlayerStateView : MonoBehaviour
     {
         [SerializeField] private TMP_Text _nameText;
@@ -17,8 +18,11 @@ namespace TanksKombat2.Client.UI
         private int _lives;
         private int _ammo;
         private MatchState _matchState;
+        private int? _pingMs;
+        private bool _pingVisible;
         
-        public void SetPlayerInfo(in PlayerInfoComponent info, Color color, int lives, int ammo, MatchState matchState)
+        public void SetPlayerInfo(in PlayerInfoComponent info, Color color, int lives, int ammo, MatchState matchState,
+            int? pingMs)
         {
             if (_info.PlayerName.Equals(info.PlayerName)
                 && _info.ColorIndex == info.ColorIndex
@@ -27,16 +31,17 @@ namespace TanksKombat2.Client.UI
                 && _info.WinsCount == info.WinsCount
                 && _info.Ready == info.Ready
                 && _lives == lives && _ammo == ammo
-                && _matchState == matchState)
+                && _matchState == matchState
+                && _pingMs == pingMs)
                 return;
 
             _info = info;
             _lives = lives;
             _ammo = ammo;
             _matchState = matchState;
+            _pingMs = pingMs;
             
-            if (info.Disconnected)
-                SetColor(Color.gray);
+            SetColor(info.Disconnected ? Color.gray : Color.white);
             
             var nameColor = info.Disconnected ? Color.gray : color;
             _nameText.text = info.PlayerName.FormatWithColor(nameColor);
@@ -52,20 +57,29 @@ namespace TanksKombat2.Client.UI
                 SetLivesAmmoWins(lives, ammo, info.WinsCount);
             }
             
-            string status;
-            if (info.Disconnected)
-                status = "OFFLINE";
-            else if (matchState == MatchState.WaitingForPlayers)
-                status = "READY!";
-            else
-                status = info.Spectator ?  "SPECTATE" : "";
-            
-            _statusText.text = status;
+            _statusText.text = ComposeStatus();
+        }
+        
+        public void SetPingVisible(bool visible)
+        {
+            _pingVisible = visible;
+        }
+
+        private string ComposeStatus()
+        {
+            if (_info.Disconnected)
+                return "OFFLINE";
+            if (_pingVisible && _pingMs.HasValue)
+                return $"{_pingMs.Value}ms";
+            if (_matchState == MatchState.WaitingForPlayers)
+                return "READY!";
+            return _info.Spectator ? "SPECTATE" : "";
         }
         
         private void Update()
         {
-            var blinking = _matchState == MatchState.WaitingForPlayers && !_info.Ready && !_info.Disconnected;
+            var blinking = _matchState == MatchState.WaitingForPlayers && !_info.Ready && !_info.Disconnected && 
+                           !(_pingVisible && _pingMs.HasValue);
             
             if (blinking)
                 _statusText.enabled = (int)(Time.time * 2) % 2 == 0;

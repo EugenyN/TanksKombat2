@@ -1,7 +1,7 @@
 using TanksKombat2.Shared;
 using Unity.Collections;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using UnityEngine;
 using Random = Unity.Mathematics.Random;
 

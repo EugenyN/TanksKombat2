@@ -1,6 +1,6 @@
 using Unity.Transforms;
 using Unity.Mathematics;
-using Unity.NetCode;
+using Unity.Netcode;
 
 namespace TanksKombat2.Shared
 {

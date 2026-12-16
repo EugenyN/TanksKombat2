@@ -1,5 +1,5 @@
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 
 namespace TanksKombat2.Shared
 {
@@ -30,5 +30,7 @@ namespace TanksKombat2.Shared
         [GhostField] public int WinnerNetworkId;
 
         public MatchTimingSettings TimingSettings;
+
+        public bool AcceptsJoiners() => State == MatchState.WaitingForPlayers && Round == 1;
     }
 }

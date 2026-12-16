@@ -1,6 +1,6 @@
 ﻿#if !UNITY_SERVER
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Networking.Transport.Relay;
 using UnityEngine;
 

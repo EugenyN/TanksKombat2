@@ -1,9 +1,10 @@
 # Client Connection and Game Start
 
-Sequence of RPC / command exchange between `ClientWorld` and `ServerWorld`
-(self-host topology: Direct IP / Relay). The diagrams describe the default
-**binary worlds** host mode; the experimental **single-world host** mode and its
-deltas are covered in [Host world modes](#host-world-modes) below.
+Sequence of RPC / command exchange between a remote client's `ClientWorld` and the
+server world (self-host topology: Direct IP / Relay). The diagrams describe the flow
+that applies to remote clients in both host modes; the default **single-world host**
+mode and its deltas for the host player are covered in
+[Host world modes](#host-world-modes) below.
 Source of truth: code under `Assets/Scripts/{Client,Server,Shared}`.
 
 ## Conventions
@@ -39,31 +40,31 @@ sequenceDiagram
 
 ## Host world modes
 
-Two host modes are supported; the sequence diagram above shows the default one.
+Two host modes are supported; the sequence diagram above shows the remote-client flow,
+which is the same in both modes. The mode is selected by
+`NetCodeConfig.HostWorldModeSelection` (NetCode tab in Project Settings).
 
-### Binary worlds (default)
+### Single-world host (default, NetCode 7.x)
+
+A single `HostWorld` (client + server systems, `WorldFlags.GameClient | GameServer`)
+replaces the two worlds. The IPC client driver and the loopback self-connect are skipped.
+There is no client-to-server transport at all. The host player is a fake connection entity
+created by NetCode: `LocalConnection` + `NetworkId`, without a `NetworkStreamConnection`/driver.
+
+### Binary worlds (alternative)
 
 Separate `ClientWorld` and `ServerWorld` joined by an **IPC self-connection**
 (`CustomDriverConstructor` registers the client IPC driver; `CustomNetcodeNetworkHandler`
 self-connects after `Listen`). Every player — including the host — goes through the
 full `JoinApprovalRequestRpc` round trip shown above.
 
-### Single-world host (experimental, opt-in)
-
-Enabled by the `NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST` scripting define **and**
-`NetCodeConfig.HostWorldModeSelection = SingleWorld` (NetCode tab in Project Settings).
-Both flags are currently **disabled** in this project, so the default flow applies.
-A single `HostWorld` (client + server systems, `WorldFlags.GameClient | GameServer`)
-replaces the two worlds. The IPC client driver and the loopback self-connect are skipped.
-There is no client-to-server transport at all. The host player is a fake connection entity
-created by NetCode: `LocalConnection` + `NetworkId`, without a `NetworkStreamConnection`/driver.
-
 ## Key notes
 
 - **Approval-based join**: the client sends
   `JoinApprovalRequestRpc` during the NetCode **Handshake/Approval** phase
   (`IApprovalRpcCommand`, delivered before the game scene loads).
-  `ServerConnectionApprovalSystem` validates `MatchState == WaitingForPlayers` and the
+  `ServerConnectionApprovalSystem` validates the match is in its initial lobby
+  (`MatchStateComponent.AcceptsJoiners()`: `WaitingForPlayers`, round 1) and the
   8-player cap; on success it adds `ConnectionApproved` + `JoinedPlayerComponent`
   (+ `SpectatorTag` for spectators). `NetworkStreamInGame` is added in a second
   pass.

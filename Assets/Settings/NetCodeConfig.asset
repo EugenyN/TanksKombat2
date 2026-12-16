@@ -12,8 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: abd30ee0214cf6a45b2d76765a4615b1, type: 3}
   m_Name: NetCodeConfig
   m_EditorClassIdentifier: Unity.NetCode::Unity.NetCode.NetCodeConfig
-  IsGlobalConfig: 1
+  m_Version: 1
+  m_NetcodeVersion: -1
   EnableClientServerBootstrap: 1
+  HostWorldModeSelection: 1
+  PartialTickModeSelection: 1
+  PhysicsRunMode: 2
+  AutomaticStateReplication: 0
   ClientServerTickRate:
     SimulationTickRate: 60
     PredictedFixedStepSimulationTickRatio: 1
@@ -37,6 +42,8 @@ MonoBehaviour:
     NumAdditionalCommandsToSend: 2
     MaxPredictionStepBatchSizeRepeatedTick: 0
     MaxPredictionStepBatchSizeFirstTimeTick: 0
+    MaxGhostSnapshotsProcessedPerFrame: 8
+    AlwaysRollbackAllPredictedGhosts: 0
     PredictionLoopUpdateMode: 0
     InterpolationDelayJitterScale: 1.25
     InterpolationDelayMaxDeltaTicksFraction: 0.1
@@ -68,6 +75,7 @@ MonoBehaviour:
   DisconnectTimeoutMS: 15000
   HeartbeatTimeoutMS: 500
   ReconnectionTimeoutMS: 2000
+  GhostPrefabLoadingTimeout: 0
   ClientSendQueueCapacity: 64
   ClientReceiveQueueCapacity: 64
   ServerSendQueueCapacity: 512

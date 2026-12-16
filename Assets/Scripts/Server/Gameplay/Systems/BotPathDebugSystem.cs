@@ -3,7 +3,7 @@ using TanksKombat2.Shared;
 using Unity.Burst;
 using Unity.Entities;
 using Unity.Mathematics;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 

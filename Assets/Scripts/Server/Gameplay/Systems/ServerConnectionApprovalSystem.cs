@@ -2,7 +2,7 @@ using TanksKombat2.Shared;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TanksKombat2.Server
@@ -34,7 +34,7 @@ namespace TanksKombat2.Server
 
             // If MatchStateComponent hasn't loaded yet (sub-scene still streaming), treat
             // the match as not started — allow the connection through.
-            SystemAPI.TryGetSingleton<MatchStateComponent>(out var matchState);
+            bool matchStateLoaded = SystemAPI.TryGetSingleton<MatchStateComponent>(out var matchState);
 
             foreach (var (approvalRpc, requestSource, entity)
                      in SystemAPI.Query<RefRO<JoinApprovalRequestRpc>, RefRO<ReceiveRpcCommandRequest>>()
@@ -45,11 +45,13 @@ namespace TanksKombat2.Server
                 var playerConnection = requestSource.ValueRO.SourceConnection;
                 var playerName = approvalRpc.ValueRO.PlayerName;
 
-                // Reject if match is not in WaitingForPlayers (or MatchStateComponent loaded
-                // and indicates the match is already in progress).
-                if (matchState.State != MatchState.WaitingForPlayers)
+                // Reject unless the match is in its initial lobby: WaitingForPlayers is also the
+                // between-rounds countdown (Round > 1), where joining would drop a late player
+                // into a running round. Without MatchStateComponent (sub-scene still streaming)
+                // treat the match as not started and let the connection through.
+                if (matchStateLoaded && !matchState.AcceptsJoiners())
                 {
-                    Debug.Log($"Player '{playerName}' rejected: match in progress ({matchState.State}).");
+                    Debug.Log($"Player '{playerName}' rejected: match in progress ({matchState.State}, round {matchState.Round}).");
                     commandBuffer.AddComponent(playerConnection, new NetworkStreamRequestDisconnect {
                         Reason = NetworkStreamDisconnectReason.ApprovalFailure
                     });

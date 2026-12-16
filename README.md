@@ -2,7 +2,7 @@
 
 # Tanks Kombat 2
 
-A retro-style multiplayer tank battle game. Players control tanks, move across a grid-based arena, and fight other players in fast battles. The project was built to explore the capabilities and limitations of [Unity NetCode for Entities](https://docs.unity3d.com/Packages/com.unity.netcode@6.6/manual/index.html) and the [Unity DOTS](https://unity.com/dots) ecosystem for fast-paced competitive gameplay. It uses an authoritative-server model with client-side prediction to keep tank controls responsive while maintaining a consistent game state across players.
+A retro-style multiplayer tank battle game. Players control tanks, move across a grid-based arena, and fight other players in fast battles. The project was built to explore the capabilities and limitations of [Unity Netcode](https://docs.unity3d.com/Packages/com.unity.netcode@7.3/manual/index.html) and the [Unity DOTS](https://unity.com/dots) ecosystem for fast-paced competitive gameplay. It uses an authoritative-server model with client-side prediction to keep tank controls responsive while maintaining a consistent game state across players.
 
 <p align="center">
   <img src="Docs/scr1.png" width="45%" alt="Screenshot 1">&nbsp;&nbsp;
@@ -42,13 +42,13 @@ A retro-style multiplayer tank battle game. Players control tanks, move across a
 
 * **Connection types** - matches support **Direct IP** and **Unity Relay** (Unity Multiplayer Services). Direct IP provides a low-latency path for LAN games or known hosts, while Relay allows players to connect behind NAT or firewalls without port forwarding.
 
-* The primary topology is **self-hosted** (player-hosted), so a player can host a match without a separate server build; a headless **dedicated server** topology is also supported. Although NetCode for Entities supports host migration, it is not yet implemented in the current version of the game.
+* The primary topology is **self-hosted** (player-hosted), so a player can host a match without a separate server build; a headless **dedicated server** topology is also supported. Although Unity Netcode supports host migration, it is not yet implemented in the current version of the game.
 
-* By default, the **binary-world** host model is used - the client and server worlds are created and run in the same process. An experimental **single-world** host mode is also supported: client and server systems run in one host world. It is disabled by default - to activate it, add the `NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST` scripting define and select **SingleWorld** in the `NetCodeConfig` asset.
+* The default host model is **single-world** : client and server systems run in one host world - no IPC self-connection, and the host player is represented by a fake local connection (`LocalConnection`). The previous **binary-worlds** model (separate `ClientWorld` and `ServerWorld` joined over IPC) is still available: set **Host World Mode Selection** to **BinaryWorlds** on the global `NetCodeConfig` asset (Project Settings → Multiplayer).
 
 * Code is split into separate assemblies (`.asmdef`), primarily **Client**, **Server**, and **Shared**. The **Shared** assembly contains code built into both client and server worlds. `defineConstraints` controls which assemblies are compiled into client vs. dedicated-server builds.
 
-* **Custom retro rendering** - rendering uses the [Entities Graphics](https://docs.unity3d.com/Packages/com.unity.entities.graphics@6.6) library. Tiles and sprites are drawn with a custom shader (`TiledAtlasUnlit`) that supports sprite atlases, per-entity animation via material properties, and DOTS instancing. The orthographic camera is locked to a fixed **864×480**.
+* **Custom retro rendering** - rendering uses the [Entities Graphics](https://docs.unity3d.com/Packages/com.unity.entities.graphics@6.7) library. Tiles and sprites are drawn with a custom shader (`TiledAtlasUnlit`) that supports sprite atlases, per-entity animation via material properties, and DOTS instancing. The orthographic camera is locked to a fixed **864×480**.
 
 * **Server-side bot AI** - players can add bots to a match; they are simulated entirely on the server, and their difficulty is configurable.
 
@@ -62,7 +62,7 @@ A retro-style multiplayer tank battle game. Players control tanks, move across a
 The project ships **two entry scenes**, both playable directly from the Editor:
 
 1. **`Assets/Scenes/Frontend.unity`** - boots into the **main menu**, where you configure match settings, choose a connection mode (Direct IP / Unity Relay), and start or join a game.
-2. **`Assets/Scenes/GameScene.unity`** - **quick-start**: creates client and server worlds automatically, then connects to port **7979**. Use `-port <n>` in a build to override the port.
+2. **`Assets/Scenes/GameScene.unity`** - **quick-start**: creates the game worlds automatically and starts listening on port **7979**. Use `-port <n>` in a build to override the port.
 
 Open either scene and press **Play**.
 

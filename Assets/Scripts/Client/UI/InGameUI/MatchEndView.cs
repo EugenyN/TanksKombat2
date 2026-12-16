@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TanksKombat2.Shared;
 using TMPro;
-using Unity.NetCode;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 

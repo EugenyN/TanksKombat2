@@ -1,8 +1,10 @@
 using Unity.Entities;
 using Unity.Transforms;
-using Unity.NetCode;
+using Unity.Netcode;
+using Unity.Netcode.NetcodeTime;
 using Unity.Burst;
 using Unity.Collections;
+using Unity.Mathematics;
 
 namespace TanksKombat2.Shared
 {
@@ -90,8 +92,10 @@ namespace TanksKombat2.Shared
                 var tankState = TankStateLookup[hitData.Tank];
                 if (bonusType == BonusType.Ammo)
                 {
+                    // Add up to the cap: a plain add overshoots MaxBullets, and a large
+                    // AmmoInBonus would wrap the byte around.
                     if (tankState.Bullets < MaxBullets)
-                        tankState.Bullets += AmmoInBonus;
+                        tankState.Bullets = (byte)math.min(tankState.Bullets + AmmoInBonus, MaxBullets);
                 }
                 if (bonusType == BonusType.Tank)
                 {

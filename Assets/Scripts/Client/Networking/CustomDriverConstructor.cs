@@ -1,5 +1,5 @@
 ﻿using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Networking.Transport.Relay;
 using Unity.Services.Multiplayer;
 
@@ -26,15 +26,11 @@ namespace TanksKombat2.Client
         public int ServerWebSocketDriverId { get; private set; } = InvalidDriverId;
 
         // Single-world hosts communicate through the world itself, so no IPC driver is needed.
-#if NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST
         private bool IsSingleWorldHost =>
             Configuration.Role == NetworkRole.Host &&
-            NetCodeConfig.Global.HostWorldModeSelection == NetCodeConfig.HostWorldMode.SingleWorld;
-#else
-        private bool IsSingleWorldHost => false;
-#endif
+            NetcodeConfig.Global.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld;
 
-        public void CreateClientDriver(World world, ref NetworkDriverStore driverStore, NetDebug netDebug)
+        public void CreateClientDriver(NetcodeWorld world, ref NetworkDriverStore driverStore, NetDebug netDebug)
         {
             var ipcSettings = DefaultDriverBuilder.GetNetworkSettings();
 
@@ -68,7 +64,7 @@ namespace TanksKombat2.Client
             }
         }
 
-        public void CreateServerDriver(World world, ref NetworkDriverStore driverStore, NetDebug netDebug)
+        public void CreateServerDriver(NetcodeWorld world, ref NetworkDriverStore driverStore, NetDebug netDebug)
         {
             var ipcSettings = DefaultDriverBuilder.GetNetworkSettings();
 

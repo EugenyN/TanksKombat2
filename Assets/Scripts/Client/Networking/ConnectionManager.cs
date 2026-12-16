@@ -8,9 +8,9 @@ using TanksKombat2.Bootstrap;
 using TanksKombat2.Shared;
 using Unity.Collections;
 using UnityEngine;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Entities;
-using Unity.NetCode.HostMigration;
+using Unity.Netcode.HostMigration;
 using Unity.Networking.Transport;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
@@ -35,14 +35,10 @@ namespace TanksKombat2.Client
             get
             {
                 var hostWorld = ClientServerBootstrap.ServerWorld;
-#if NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST
-                if (NetCodeConfig.Global.HostWorldModeSelection == NetCodeConfig.HostWorldMode.SingleWorld)
+                if (NetcodeConfig.Global.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld)
                     return hostWorld != null && hostWorld.IsHost();
                 else
                     return hostWorld != null;
-#else
-                return hostWorld != null;
-#endif
             }
         }
 

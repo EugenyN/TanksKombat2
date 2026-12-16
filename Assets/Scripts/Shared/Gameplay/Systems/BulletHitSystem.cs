@@ -1,5 +1,5 @@
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Collections;
 using Unity.Burst;
 using Unity.Jobs;

@@ -1,6 +1,6 @@
 using TanksKombat2.Shared;
 using Unity.Entities;
-using Unity.NetCode.HostMigration;
+using Unity.Netcode.HostMigration;
 using UnityEngine;
 
 namespace TanksKombat2.Server

@@ -1,7 +1,7 @@
 using Unity.Burst;
 using Unity.Entities;
-using Unity.NetCode;
-using Unity.NetCode.HostMigration;
+using Unity.Netcode;
+using Unity.Netcode.HostMigration;
 
 namespace TanksKombat2.Server
 {

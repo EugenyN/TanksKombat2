@@ -25,7 +25,7 @@ sequenceDiagram
     Note over C: ClientConnectionApprovalSystem (phase 1)
     C->>S: "JoinApprovalRequestRpc (PlayerName, Spectator)"
     Note over S: ServerConnectionApprovalSystem
-    alt approved (WaitingForPlayers + cap)
+    alt approved (initial lobby: WaitingForPlayers, round 1 + cap)
         S->>S: "ConnectionApproved + JoinedPlayerComponent (+ SpectatorTag)"
         Note over S: NetCode assigns NetworkId
         S->>S: "NetworkStreamInGame (second pass)"
@@ -48,8 +48,8 @@ sequenceDiagram
 
 ## Host player (single-world mode)
 
-In the experimental single-world host mode (see `connection-flow.md` → Host world
-modes; currently disabled in this project) the host player skips steps 1–3 of the
+In the single-world host mode (the default since NetCode 7.x; see
+`connection-flow.md` → Host world modes) the host player skips steps 1–3 of the
 sequence above — there is no approval round trip and no separate server world:
 
 - `ClientConnectionApprovalSystem` phase 1 is skipped (`IsHost()`); phase 2 runs

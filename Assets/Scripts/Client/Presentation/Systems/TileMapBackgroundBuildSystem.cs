@@ -1,7 +1,7 @@
 using TanksKombat2.Shared;
 using Unity.Entities;
 using Unity.Mathematics;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;

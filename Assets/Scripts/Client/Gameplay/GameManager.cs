@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using TanksKombat2.Bootstrap;
 using TanksKombat2.Shared;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -65,14 +65,12 @@ namespace TanksKombat2.Client
             World client = null;
             try
             {
-#if NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST
-                var hostWorldMode = NetCodeConfig.Global.HostWorldModeSelection;
-                if (hostWorldMode == NetCodeConfig.HostWorldMode.SingleWorld)
+                var hostWorldMode = NetcodeConfig.Global.HostWorldModeSelection;
+                if (hostWorldMode == NetcodeConfig.HostWorldMode.SingleWorld)
                 {
                     server = ClientServerBootstrap.CreateSingleWorldHost("HostWorld");
                 }
                 else
-#endif
                 {
                     server = ClientServerBootstrap.CreateServerWorld("ServerWorld");
                     client = ClientServerBootstrap.CreateClientWorld("ClientWorld");
@@ -153,7 +151,7 @@ namespace TanksKombat2.Client
             var clientServerWorlds = new List<World>();
             foreach (var world in World.All)
             {
-                if (world.IsClient() || world.IsServer())
+                if (ClientServerWorldExtensions.IsClient(world) || ClientServerWorldExtensions.IsServer(world))
                     clientServerWorlds.Add(world);
             }
 

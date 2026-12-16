@@ -1,6 +1,6 @@
 using TanksKombat2.Shared;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Networking.Transport;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -60,16 +60,13 @@ namespace TanksKombat2.Bootstrap
                 CreateDefaultClientServerWorlds();
 
                 // Enable connection approval and manually start listening on the server.
-#if NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST
+                
                 // Single-world host: the "client" is the host world itself, so no loopback
                 // self-connection is made (the fake LocalConnection already represents it).
                 // Client-only play creates a normal client world, which must still connect.
                 var clientWorld = ServerWorld != null && ServerWorld.IsHost() ? null : ClientWorld;
                 StartIpPortClientServer(port, ServerWorld, clientWorld);
-#else
-                StartIpPortClientServer(port, ServerWorld, ClientWorld);
-#endif
-
+                
 #if UNITY_EDITOR
                 // Restore the PlayMode Tools preference and create thin client worlds now that the
                 // server is already listening and AutoConnectPort is valid —

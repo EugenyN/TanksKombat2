@@ -1,6 +1,6 @@
 using Unity.Entities;
 using Unity.Transforms;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Collections;
 using Unity.Burst;
 using Unity.Mathematics;

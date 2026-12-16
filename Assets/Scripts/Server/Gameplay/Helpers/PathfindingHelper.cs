@@ -138,6 +138,10 @@ namespace TanksKombat2.Server
             using var frontier = new NativeQueue<int>(Allocator.Temp);
 
             var startIdx = level.Index(start);
+            // The start was flooded by an earlier call: its whole region is already in 'visited'.
+            if (visited.Contains(startIdx))
+                return;
+
             visited.Add(startIdx);
             frontier.Enqueue(startIdx);
             result.Add((ushort)startIdx);

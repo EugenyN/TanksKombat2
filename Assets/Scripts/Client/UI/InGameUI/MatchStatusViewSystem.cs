@@ -1,6 +1,6 @@
 using TanksKombat2.Shared;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace TanksKombat2.Client.UI

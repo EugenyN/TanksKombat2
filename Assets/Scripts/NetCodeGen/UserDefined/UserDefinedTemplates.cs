@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Unity.NetCode.Generators
+namespace Unity.Netcode.Generators
 {
     // Registers project-specific serialization templates for the NetCode source generator (partial class injected
     // into Unity.NetCode via asmref). Entries must exactly match the [GhostField] configuration (Type, SubType,

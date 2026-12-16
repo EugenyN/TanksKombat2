@@ -32,5 +32,19 @@ namespace TanksKombat2.Shared
             index = -1;
             return false;
         }
+
+        // True when at least one non-disconnected human (non-bot) participant is registered.
+        // Human spectators count; bot entries (ConnectionUtils.IsBotNetworkId) never do.
+        public static bool HasHumanParticipant(this DynamicBuffer<PlayerInfoComponent> playerInfoBuffer)
+        {
+            for (int i = 0; i < playerInfoBuffer.Length; i++)
+            {
+                var playerInfo = playerInfoBuffer[i];
+                if (!playerInfo.Disconnected && !ConnectionUtils.IsBotNetworkId(playerInfo.NetworkId))
+                    return true;
+            }
+
+            return false;
+        }
     }
 }

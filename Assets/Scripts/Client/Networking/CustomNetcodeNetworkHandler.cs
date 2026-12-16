@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 using Unity.Services.Multiplayer;
 
 namespace TanksKombat2.Client
@@ -15,8 +15,8 @@ namespace TanksKombat2.Client
         private const int ConnectionTimeoutSeconds = 30;
 
         private NetworkConfiguration _configuration;
-        private World _clientWorld;
-        private World _serverWorld;
+        private NetcodeWorld _clientWorld;
+        private NetcodeWorld _serverWorld;
 
         private NetworkStreamDriver _clientDriver;
         private NetworkStreamDriver _serverDriver;
@@ -93,19 +93,14 @@ namespace TanksKombat2.Client
         }
 
         // True when the project is configured for single-world hosting and this session is the host.
-#if NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST
         private bool IsSingleWorldHostMode =>
             _configuration.Role == NetworkRole.Host &&
-            NetCodeConfig.Global.HostWorldModeSelection == NetCodeConfig.HostWorldMode.SingleWorld;
-#else
-        private bool IsSingleWorldHostMode => false;
-#endif
+            NetcodeConfig.Global.HostWorldModeSelection == NetcodeConfig.HostWorldMode.SingleWorld;
         
         private void SetupWorlds()
         {
             // Single-world host: client and server systems share one world. Reuse an existing host
             // world if the bootstrap already created one, otherwise create it here.
-#if NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST
             if (IsSingleWorldHostMode)
             {
                 var hostWorld = ClientServerBootstrap.ServerWorld;
@@ -116,7 +111,6 @@ namespace TanksKombat2.Client
                 _clientWorld = hostWorld;
                 return;
             }
-#endif
 
             _clientWorld = ClientServerBootstrap.ClientWorld;
             _serverWorld = ClientServerBootstrap.ServerWorld;

@@ -1,6 +1,6 @@
 using TanksKombat2.Shared;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 
 namespace TanksKombat2.Client
 {
@@ -19,7 +19,7 @@ namespace TanksKombat2.Client
         public void OnUpdate(ref SystemState state)
         {
             var matchState = SystemAPI.GetSingleton<MatchStateComponent>();
-            if (matchState.State != MatchState.WaitingForPlayers || matchState.Round != 1)
+            if (!matchState.AcceptsJoiners())
                 return;
 
             // Ignore UI clicks (menus/windows) so they never trigger the ready RPC.

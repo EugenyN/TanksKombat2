@@ -1,7 +1,7 @@
 using TanksKombat2.Shared;
 using Unity.Burst;
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Netcode;
 
 namespace TanksKombat2.Server
 {
@@ -71,6 +71,14 @@ namespace TanksKombat2.Server
 
             if (matchState.ValueRO.State == MatchState.WaitingForPlayers)
             {
+                // No human is connected: keep the lobby open instead of starting a round nobody
+                // plays in (connections are only approved while WaitingForPlayers).
+                if (!SystemAPI.GetSingletonBuffer<PlayerInfoComponent>().HasHumanParticipant())
+                {
+                    matchState.ValueRW.TimeRemaining = matchTiming.WaitingForPlayersTime;
+                    return;
+                }
+
                 matchState.ValueRW.TimeRemaining -= SystemAPI.Time.DeltaTime;
 
                 if (matchState.ValueRO.Round == 1)
@@ -90,6 +98,14 @@ namespace TanksKombat2.Server
 
             if (matchState.ValueRO.State == MatchState.RoundInProgress)
             {
+                // The last human left mid-round: abort the round (bots alone may never finish it)
+                // and go back to waiting for players.
+                if (!SystemAPI.GetSingletonBuffer<PlayerInfoComponent>().HasHumanParticipant())
+                {
+                    StartNewMatch(ref state, commandBuffer);
+                    return;
+                }
+
                 if (IsRoundEnded(ref state, out var tanksLeft))
                 {
                     if (tanksLeft == 1 && GetLeftTankPlayerId(ref state, out var winnerNetworkId))

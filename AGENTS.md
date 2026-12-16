@@ -12,10 +12,11 @@ Guidance for AI assistants (and humans) working in this repository.
 
 ## 2. Environment & Platforms
 
-- **Engine**: Unity **6000.6**, URP 17.6.
-- **Core packages**: Entities 6.6, NetCode 6.6, Unity Networking Transport, Unity Services Multiplayer (Relay and Direct Connection).
+- **Engine**: Unity **6000.7**, URP 17.7.
+- **Core packages**: Entities 6.7, NetCode 7.3, Unity Networking Transport, Unity Services Multiplayer (Relay and Direct Connection).
 - **Primary platform**: **Windows Self-Hosted** (client build profile `Windows Self-Hosted.asset`).
-- **Secondary platforms**: **Android** (mobile client + host via `Android Self-Hosted.asset`), **Dedicated Server** (`Windows Server.asset`).
+- **Secondary platforms**: **Android** (mobile client + host via `Android Self-Hosted.asset`),
+  **Linux Self-Hosted** incl. Steam Deck (`Linux Self-Hosted.asset`), **Dedicated Server** (`Windows Server.asset`).
 
 ## 3. Directory Layout
 
@@ -95,7 +96,7 @@ service pattern forces it.
   see `ServerLevelLoadSystem`).
 
 **Naming:**
-- Systems → `*System`, components → `*Component`, tags → `*Tag` / `*Tag`.
+- Systems → `*System`, components → `*Component`, tags → `*Tag`.
 - RPCs / commands / events live in `Shared/Gameplay/Commands` and `Shared/Gameplay/Components`.
 
 **Comments:**
@@ -127,21 +128,21 @@ service pattern forces it.
     hit, bonus, disconnect — see `Shared/Gameplay/Commands`).
 - **Server topologies supported**: both **self-hosted** (a player hosts client + server
   in one process) and **dedicated server** (`Windows Server` build profile).
-- **Host world modes**: the self-host default is **binary worlds** (`ClientWorld` +
-  `ServerWorld` joined over IPC). An experimental **single-world host** exists (opt-in:
-  `NETCODE_EXPERIMENTAL_SINGLE_WORLD_HOST` scripting define + `NetCodeConfig.HostWorldModeSelection
-  = SingleWorld`): one `HostWorld`, a fake `LocalConnection` for the host player, no IPC
-  self-connect and no approval round trip for the host (see `Docs/connection-flow.md`).
-  Disabled by default; client code already keys off the `LocalConnection` singleton, so both
+- **Host world modes**: the self-host default is the **single-world host**
+  (`NetCodeConfig.HostWorldModeSelection = SingleWorld`, set on the global
+  `Assets/Settings/NetCodeConfig.asset` — Project Settings → Multiplayer): one `HostWorld`
+  acts as both client and server, a fake `LocalConnection` represents the host player,
+  there is no IPC self-connect and no approval round trip for the host (see
+  `Docs/connection-flow.md`). The **binary worlds** model (`ClientWorld` + `ServerWorld`
+  joined over IPC) remains available via the same config (`HostWorldModeSelection =
+  BinaryWorlds`); client code already keys off the `LocalConnection` singleton, so both
   modes work.
 - **Connection types** (selected at runtime via `GameSettings.ConnectionMode`):
   1. **Direct IP** — connect to a host by IP address + port (default port **7979**).
   2. **Unity Relay** — routed through **Unity Multiplayer Services** + **Unity Relay**
      (`ConnectionManager`, `CustomDriverConstructor`).
-- **Host migration** is *supported by NetCode for Entities* but **not yet implemented** in
-  the current game version. The integration scaffolding exists (`HostMigrationSystem`,
-  `RegisterMigrationTypesSystem`) but the feature is disabled / unfinished — do not assume it
-  works.
+- **Host migration**: not implemented — scaffolding exists (`HostMigrationSystem`) but
+  the feature is disabled / unfinished; do not assume it works.
 
 ## 8. Scenes & Bootstrap
 
@@ -152,8 +153,8 @@ The project has **two entry scenes, both launchable from the Editor Play button:
   from the menu (`ConnectionManager`).
 - **`Assets/Scenes/GameScene.unity`** (+ `SubScene/GameEntityScene.unity` for baking) —
   quick-start: bootstrap runs `CreateDefaultClientServerWorlds()` with **auto-connect on port 7979**.
-  With the experimental single-world host enabled (see §7) this creates one `HostWorld` and
-  skips the loopback self-connect; thin clients still auto-connect as usual.
+  In single-world host mode (see §7) this creates one `HostWorld` and skips the loopback
+  self-connect; thin clients still auto-connect as usual.
 
 Runtime behavior is dispatched in `GameBootstrap.Initialize()` based on the active scene name.
 The port can be overridden on a build via the `-port <n>` command-line argument (`CommandLineUtils`).
@@ -173,17 +174,16 @@ This document intentionally does **not** define CLI build commands — build fro
 
 - Single working branch: **`main`**. Direct commits to `main` are fine.
 - Commit messages: free-form (e.g. `Tanks WIP`, `PlayerReady logic, build configs`).
-- No required AI footer or sign-off.
+- **Never commit unless the user explicitly asks for it.** Making changes in the
+  working tree is fine, but `git commit` (and push) happens only on an explicit request.
 
 ## 11. Do / Don't for AI
 
 **Don't:**
 - Touch generated/cache folders: `Library/`, `Temp/`, `Obj/`, `UserSettings/`, `SceneDependencyCache/`.
 - Introduce `UnityEngine` singletons for networked state — use ghosts/RPCs.
-- Add tests, CI, or CLI build scripts unless explicitly asked.
 
 **Do:**
-- Precede every system and component with a `//` comment (see §6).
-- Register new systems in the correct `UpdateInGroup` (shared sim → `PredictedSimulationSystemGroup`).
-- Use `ISystem` + Burst for new high-frequency simulation; `SystemBase` for UI/orchestration.
+- Follow the §6 conventions (comments, naming, update groups, `ISystem` vs `SystemBase`).
+- Add/extend tests for new shared-simulation logic where practical (see §9).
 - Drive level/collision lookups through `LevelHelper` / `CollisionWorld`.

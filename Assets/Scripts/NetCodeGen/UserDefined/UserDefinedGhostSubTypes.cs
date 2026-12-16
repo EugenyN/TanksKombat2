@@ -1,4 +1,4 @@
-namespace Unity.NetCode
+namespace Unity.Netcode
 {
     // User-defined ghost field sub-types: integer ids referenced by [GhostField(SubType=...)] to select
     // a custom serialization template registered in UserDefinedTemplates (injected into Unity.NetCode via asmref).
