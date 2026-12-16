@@ -52,6 +52,8 @@ A retro-style multiplayer tank battle game. Players control tanks, move across a
 
 * **Server-side bot AI** - players can add bots to a match; they are simulated entirely on the server, and their difficulty is configurable.
 
+* **Tests** - the project ships a test suite in `Assets/Tests/`: fast **EditMode** tests (pure logic and gameplay systems in fake worlds) and **PlayMode** end-to-end tests that boot real client/server worlds. Run them via `Window → General → Test Runner`; they are compiled only with `UNITY_INCLUDE_TESTS` and never ship in builds.
+
 * See [`AGENTS.md`](./AGENTS.md) for the more detailed **architecture guide** and coding conventions. For the network flows, see [`connection-flow.md`](./Docs/connection-flow.md) (client connection and game start) and [`player-flow.md`](./Docs/player-flow.md) (player and bot lifecycle).
 
 * The project uses **Build Profiles**: `Windows Self-Hosted`, `Windows Server` (dedicated server), `Linux Self-Hosted` (including Steam Deck) and `Android Self-Hosted`. Build via `File → Build Profiles`, select a profile, and press **Build**.

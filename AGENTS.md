@@ -43,6 +43,9 @@ Assets/
     Authoring/            editor-time authoring/baking (+ Client/, Server/ subfolders)
     MapEditor/            custom map editor (EditorWindow, Editor-only assembly)
     NetCodeGen/           NetCode source-generator templates + user-defined types
+  Tests/
+    EditMode/             PureLogicTests (helpers/config/CLI logic) + SystemTests (fake worlds)
+    PlayMode/             end-to-end tests (HostedGameTests, DiagTests, PlayModeGame helper)
 ```
 
 ## 4. Assembly & World Architecture
@@ -61,6 +64,8 @@ filtered into them by `defineConstraints`:
 | `TanksKombat2.Server.Authoring` | (server)                   | Server-side authoring.                                   |
 | `TanksKombat2.MapEditor`      | (Editor platform)            | Custom map editor: `EditorWindow`, read-only inspector.  |
 | `TanksKombat2.Bootstrap`      | —                            | `ClientServerBootstrap` override + CLI parsing.          |
+| `TanksKombat2.Tests.EditMode` | `UNITY_INCLUDE_TESTS` (Editor) | EditMode test suite (pure logic + system tests).       |
+| `TanksKombat2.Tests.PlayMode` | `UNITY_INCLUDE_TESTS`        | PlayMode test suite (end-to-end hosted game).            |
 
 ## 5. Rendering
 
@@ -159,7 +164,21 @@ The project has **two entry scenes, both launchable from the Editor Play button:
 Runtime behavior is dispatched in `GameBootstrap.Initialize()` based on the active scene name.
 The port can be overridden on a build via the `-port <n>` command-line argument (`CommandLineUtils`).
 
-## 9. Build & Run
+## 9. Testing
+
+Tests live in `Assets/Tests/` (`TanksKombat2.Tests.EditMode` / `.PlayMode` assemblies,
+gated by `UNITY_INCLUDE_TESTS` — never shipped in builds). Run via
+`Window → General → Test Runner`. Where to put new tests:
+
+- **`EditMode/PureLogicTests/`** — pure logic: helpers, config parsing, CLI args, enums.
+- **`EditMode/SystemTests/`** — gameplay systems in fake worlds; use the existing
+  `SystemTestWorld` / `PredictedGameplayWorld` / `TestLevelBuilder` helpers.
+- **`PlayMode/`** — end-to-end tests with real client/server/host worlds
+  (`HostedGameTests`, diagnostics in `DiagTests`, shared setup in `PlayModeGame`).
+
+Add a test for new shared-simulation logic where practical.
+
+## 10. Build & Run
 
 This document intentionally does **not** define CLI build commands — build from the Editor:
 
@@ -169,15 +188,14 @@ This document intentionally does **not** define CLI build commands — build fro
 - **Thin client** (for testing): PlayMode Tools → enable thin client mode.
 - **In-Editor play**: open `Frontend.unity` (menu flow) or `GameScene.unity` (auto-connect quick-start) and press Play.
 
-
-## 10. Git Conventions
+## 11. Git Conventions
 
 - Single working branch: **`main`**. Direct commits to `main` are fine.
 - Commit messages: free-form (e.g. `Tanks WIP`, `PlayerReady logic, build configs`).
 - **Never commit unless the user explicitly asks for it.** Making changes in the
   working tree is fine, but `git commit` (and push) happens only on an explicit request.
 
-## 11. Do / Don't for AI
+## 12. Do / Don't for AI
 
 **Don't:**
 - Touch generated/cache folders: `Library/`, `Temp/`, `Obj/`, `UserSettings/`, `SceneDependencyCache/`.

@@ -1,0 +1,33 @@
+{
+    "name": "TanksKombat2.Tests.PlayMode",
+    "rootNamespace": "",
+    "references": [
+        "TanksKombat2.Shared",
+        "TanksKombat2.Server",
+        "TanksKombat2.Client",
+        "TanksKombat2.Bootstrap",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Unity.Burst",
+        "Unity.Entities",
+        "Unity.Collections",
+        "Unity.Mathematics",
+        "Unity.Transforms",
+        "Unity.Scenes",
+        "Unity.NetCode",
+        "Unity.Networking.Transport"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
