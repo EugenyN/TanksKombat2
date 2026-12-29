@@ -1,8 +1,13 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System;
+using System.Runtime.CompilerServices;
+using Unity.Collections;
+using Unity.Entities;
 using Unity.Mathematics;
 
 namespace TanksKombat2.Shared
 {
+    // Grid math and blob lifecycle of the level: cell/world conversions, the tile lookup every level
+    // reader goes through, and building / freeing the blob behind LevelDataComponent.
     public static class LevelHelper
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -47,7 +52,19 @@ namespace TanksKombat2.Shared
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static MapTile GetTile(this in LevelDataComponent levelData, int2 gridPos)
         {
-            return levelData.LevelData[gridPos.y * levelData.Size.x + gridPos.x];
+            return GetTile(levelData, gridPos.y * levelData.Size.x + gridPos.x);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static MapTile GetTile(this in LevelDataComponent levelData, int index)
+        {
+            return levelData.Data.Value.Cells[index];
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int TileCount(this in LevelDataComponent levelData)
+        {
+            return levelData.Size.x * levelData.Size.y;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -126,6 +143,64 @@ namespace TanksKombat2.Shared
         public static bool IsWalkable(this in LevelDataComponent level, int2 gridPos)
         {
             return level.Contains(gridPos) && !level.GetTile(gridPos).IsWall();
+        }
+        
+        // Bakes a level into the blob asset LevelDataComponent references: cells row-major, in the order the
+        // level's Size describes; reachableCells may be empty, and the region's flags and cell count are derived
+        // from it. The caller owns the blob and frees it with DisposeLevel.
+        public static BlobAssetReference<LevelData> BuildLevelData(NativeArray<MapTile> cells,
+            NativeArray<ushort> reachableCells = default)
+        {
+            for (var i = 0; i < reachableCells.Length; i++)
+            {
+                if (reachableCells[i] >= cells.Length)
+                    throw new ArgumentOutOfRangeException(nameof(reachableCells),
+                        $"Reachable cell {reachableCells[i]} lies outside the level of {cells.Length} cells.");
+            }
+
+            var builder = new BlobBuilder(Allocator.Temp);
+            ref var root = ref builder.ConstructRoot<LevelData>();
+
+            var cellArray = builder.Allocate(ref root.Cells, cells.Length);
+            for (var i = 0; i < cells.Length; i++)
+                cellArray[i] = cells[i];
+
+            var flags = builder.Allocate(ref root.ReachableFlags, cells.Length);
+            for (var i = 0; i < flags.Length; i++)
+                flags[i] = 0;
+            for (var i = 0; i < reachableCells.Length; i++)
+                flags[reachableCells[i]] = 1;
+
+            var reachableCount = 0;
+            for (var i = 0; i < flags.Length; i++)
+                reachableCount += flags[i];
+            root.ReachableCount = reachableCount;
+
+            var data = builder.CreateBlobAssetReference<LevelData>(Allocator.Persistent);
+            builder.Dispose();
+            return data;
+        }
+
+        // Frees the blob of a built level; afterwards the reference is default again (IsCreated is false).
+        public static void DisposeLevel(ref BlobAssetReference<LevelData> data)
+        {
+            if (data.IsCreated)
+                data.Dispose();
+
+            data = default;
+        }
+
+        // FNV-1a over the tiles: lets a client verify that it built the same level as the server.
+        public static uint ComputeChecksum(NativeArray<MapTile> cells)
+        {
+            var hash = 2166136261u;
+            for (var i = 0; i < cells.Length; i++)
+            {
+                hash ^= (byte)cells[i];
+                hash *= 16777619u;
+            }
+
+            return hash;
         }
     }
 }

@@ -1,5 +1,6 @@
 using TanksKombat2.Shared;
 using Unity.Entities;
+using Unity.Mathematics;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -11,6 +12,7 @@ namespace TanksKombat2.Client.UI
     public partial class MatchStatusViewSystem : SystemBase
     {
         private int _waitingSecond;
+        private Vector2 _matchStatusSize;
         
         private const float WaitingTickSoundDelay = 3f;
         
@@ -19,14 +21,6 @@ namespace TanksKombat2.Client.UI
             base.OnCreate();
             
             RequireForUpdate<MatchStateComponent>();
-        }
-
-        protected override void OnStartRunning()
-        {
-            base.OnStartRunning();
-            
-            var matchStatusView = InGameUIViews.Instance.MatchStatus;
-            matchStatusView.SetMatchStatusSize(GetMatchStatusRectSize());
         }
 
         protected override void OnUpdate()
@@ -98,21 +92,35 @@ namespace TanksKombat2.Client.UI
                 bool isLocalWin = localNetworkId.Value == matchState.WinnerNetworkId && matchState.WinnerNetworkId != 0;
                 AudioSystem.PlayAudioOnce(EntityManager, isLocalWin ? AudioClipKeys.RoundWin : AudioClipKeys.RoundFail);
             }
-            
+
             if (matchStatus != "")
+            {
+                // The banner is sized to the level, which changes from map to map, and to the camera zoom.
+                foreach (var level in SystemAPI.Query<RefRO<LevelDataComponent>>())
+                {
+                    var statusSize = GetMatchStatusRectSize(level.ValueRO.Size);
+                    if (statusSize == _matchStatusSize)
+                        continue;
+
+                    _matchStatusSize = statusSize;
+                    matchStatusView.SetMatchStatusSize(statusSize);
+                }
+                
                 matchStatusView.ShowStatus(matchStatus);
+            }
             else
                 matchStatusView.HideStatus();
         }
 
-        private Vector2 GetMatchStatusRectSize()
+        // The banner is as wide as the level at the current zoom, or as the camera window over a level
+        // wider than it.
+        private Vector2 GetMatchStatusRectSize(int2 levelSize)
         {
-            SystemAPI.TryGetSingleton<ClientSettingsComponent>(out var clientSettingsComponent);
-            SystemAPI.TryGetSingleton<MatchConfigComponent>(out var matchConfigComponent);
-            SystemAPI.TryGetSingleton<LevelDataComponent>(out var levelDataComponent);
-
-            var tileSize = clientSettingsComponent.TileSetConfig.Value.MapTileSizes[matchConfigComponent.MapSizePreset];
-            return new Vector2(levelDataComponent.Size.x * tileSize, 48);
+            if (Camera.main == null) return Vector2.zero;
+            
+            var camera = Camera.main.GetComponent<FixedAspectCamera>();
+            var width = Mathf.Min(levelSize.x * camera.PixelsPerTile, camera.WindowSizePixels.x);
+            return new Vector2(width, 48);
         }
         
         private void GetPlayersReadyStatus(out int totalPlayers, out int readyPlayers, out bool localReady)

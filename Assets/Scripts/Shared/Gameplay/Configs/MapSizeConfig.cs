@@ -13,9 +13,10 @@ namespace TanksKombat2.Shared
 
         [SerializeField] public Dictionary<MapSizePreset, int2> MapSizes = new()
         {
-            { MapSizePreset.Small, new int2(10, 15) },
+            { MapSizePreset.Small, new int2(15, 10) },
             { MapSizePreset.Large, new int2(19, 13) },
-            { MapSizePreset.ExtraLarge, new int2(38, 26) }
+            { MapSizePreset.ExtraLarge, new int2(38, 26) },
+            { MapSizePreset.Royal, new int2(76, 52) }
         };
     }
 }

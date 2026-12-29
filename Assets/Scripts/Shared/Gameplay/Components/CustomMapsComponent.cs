@@ -1,8 +1,7 @@
 ﻿using System;
-using TanksKombat2.Shared;
 using Unity.Entities;
 
-namespace TanksKombat2.Server
+namespace TanksKombat2.Shared
 {
     // Blob data for all baked custom maps: cells are already converted to MapTile at bake time.
     [Serializable]
@@ -12,7 +11,8 @@ namespace TanksKombat2.Server
         [NonSerialized] public BlobArray<MapSizePreset> MapsSizes;
     }
 
-    // Server-side singleton pointing to the blob with all baked custom maps used for level loading.
+    // Singleton pointing to the blob with all baked custom maps. The server loads custom maps from it and
+    // every client holds the same blob to rebuild the level it is told about by LoadLevelRpc.
     public struct CustomMapsComponent : IComponentData
     {
         public BlobAssetReference<CustomMapsData> MapsDataBlob;

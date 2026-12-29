@@ -16,10 +16,3 @@ MonoBehaviour:
   Rows: 8
   TilePixelSize: 16
   Atlas: {fileID: 2800000, guid: d9d62fe2b2a39224d8e081bc9672dd2c, type: 3}
-  MapTileSizes:
-  - key: 0
-    value: 32
-  - key: 1
-    value: 32
-  - key: 2
-    value: 16

@@ -37,7 +37,10 @@ namespace TanksKombat2.Client.UI
             {
                 if (!TryGetConnectionInfo(out bool connected, out var networkSnapshotAck, out var endpoint))
                 {
-                    connectionStateView.SetText("Disconnected!");
+                    // A disconnect this client asked for comes with its reason (LocalDisconnectReasonComponent).
+                    connectionStateView.SetText(SystemAPI.TryGetSingleton<LocalDisconnectReasonComponent>(out var reason)
+                        ? reason.Message.ToString()
+                        : "Disconnected!");
                 }
                 else
                 {

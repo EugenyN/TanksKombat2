@@ -7,7 +7,7 @@ using UnityEngine;
 namespace TanksKombat2.Server
 {
     // On first update per real client connection (before any LevelSentTag is set), sends the
-    // level snapshot (LoadLevelRpc RPC) and marks the connection with LevelSentTag.
+    // level (LoadLevelRpc: how to build it, not the tiles) and marks the connection with LevelSentTag.
     // Bots are excluded from the query via BotConnectionTag — they have no network stream.
     [BurstCompile]
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -18,13 +18,15 @@ namespace TanksKombat2.Server
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<MatchConfigComponent>();
+            state.RequireForUpdate<LevelSourceComponent>();
         }
 
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
             var matchConfig = SystemAPI.GetSingleton<MatchConfigComponent>();
-            var levelDataComponent = SystemAPI.GetSingleton<LevelDataComponent>();
+            var levelSize = SystemAPI.GetSingleton<LevelDataComponent>().Size;
+            var levelSource = SystemAPI.GetSingleton<LevelSourceComponent>();
 
             var commandBuffer = SystemAPI.GetSingleton<EndSimulationEntityCommandBufferSystem.Singleton>()
                 .CreateCommandBuffer(state.WorldUnmanaged);
@@ -37,8 +39,9 @@ namespace TanksKombat2.Server
                 commandBuffer.AddComponent(req, new LoadLevelRpc
                 {
                     MatchConfig = matchConfig,
-                    LevelData = levelDataComponent.LevelData,
-                    LevelSize = levelDataComponent.Size
+                    LevelSize = levelSize,
+                    Generation = levelSource.Generation,
+                    LevelChecksum = levelSource.LevelChecksum
                 });
                 commandBuffer.AddComponent(req, new SendRpcCommandRequest { TargetConnection = playerConnection });
                 commandBuffer.AddComponent<LevelSentTag>(playerConnection);

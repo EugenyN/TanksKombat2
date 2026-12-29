@@ -89,7 +89,7 @@ namespace TanksKombat2.Bootstrap
         // Dedicated-server match configuration via CLI (self-host topology skips this:
         // GameManager creates the MatchConfigOverride entity in the server world from
         // the host's GameSettings when starting the server from the menu). Recognized args:
-        //   -map <SmallCave|LargeCave|ExtraLargeCave|CustomRandom|Custom>
+        //   -map <SmallCave|LargeCave|ExtraLargeCave|RoyalCave|CustomRandom|Custom>
         //   -custommap <Alien|Jack|Spider>
         //   -theme <Random|Hyrule|Crateria|City|Castle>
         //   -gamemode <Standard|Pro|FireAndIron|QuickDeath>

@@ -3,7 +3,6 @@ using TanksKombat2.Shared;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
-using Unity.Jobs;
 using Unity.Mathematics;
 using Random = Unity.Mathematics.Random;
 
@@ -12,11 +11,16 @@ namespace TanksKombat2.Server
     // Server-authoritative one-shot level builder: resolves MapTheme/GameMode/bot-skill config
     // from ServerSettingsComponent, generates (cellular automata caves) or copies the tile grid
     // into LevelDataComponent, then emits the "Level" entity consumed by spawn/AI/state systems.
-    [BurstCompile]
+    // It owns the blob of the level it built: the previous level's blob is freed when the next one is built.
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     public partial struct ServerLevelLoadSystem : ISystem
     {
         private EntityQuery _levelQuery;
+
+        // The blob of the current level. Kept here rather than read off the Level entity when the next level
+        // is built: by then ServerGameStateSystem has destroyed that entity (DestroyLevel), and with it the
+        // only reference to the blob.
+        private BlobAssetReference<LevelData> _builtLevelData;
 
         [BurstCompile]
         public void OnCreate(ref SystemState state)
@@ -29,7 +33,8 @@ namespace TanksKombat2.Server
             state.RequireForUpdate<CustomMapsComponent>();
         }
 
-        [BurstCompile]
+        // Not Burst-compiled: the blob asset is built with the managed BlobBuilder. The cave itself is
+        // generated in a Burst job (MapGenerator).
         public void OnUpdate(ref SystemState state)
         {
             if (!_levelQuery.IsEmptyIgnoreFilter)
@@ -41,6 +46,7 @@ namespace TanksKombat2.Server
             ref var gameplayConfig = ref settings.DefaultGameplayConfig;
 
             var mapSizes = SystemAPI.GetSingleton<ServerMapSizesComponent>().MapSizes;
+            var customMaps = SystemAPI.GetSingleton<CustomMapsComponent>();
 
             var random = Random.CreateFromIndex((uint)(SystemAPI.Time.ElapsedTime * 1000.0));
 
@@ -69,39 +75,23 @@ namespace TanksKombat2.Server
             aiConfig.AttackChance += skillFactor * aiConfig.AttackChanceSkillFactor;
             aiConfig.MoveStepDelay += skillFactor * aiConfig.MoveStepDelaySkillFactor;
 
-            var levelData = new FixedList4096Bytes<MapTile>();
-            
-            if (matchConfig.MapType == MapType.ExtraLargeCave ||
-                matchConfig.MapType == MapType.LargeCave ||
-                matchConfig.MapType == MapType.SmallCave)
-            {
-                matchConfig.MapSizePreset = matchConfig.MapType switch
-                {
-                    MapType.SmallCave => MapSizePreset.Small, 
-                    MapType.LargeCave => MapSizePreset.Large,
-                    MapType.ExtraLargeCave => MapSizePreset.ExtraLarge,
-                    _ => throw new ArgumentOutOfRangeException()
-                };
-                var mapSize = mapSizes[(int)matchConfig.MapSizePreset];
-                GetRandomCaveMapData(ref state, gameplayConfig.MapGenerationConfig, mapSize, ref levelData);
-            }
-            else
-            {
-                ref var mapsData = ref SystemAPI.GetSingleton<CustomMapsComponent>().MapsDataBlob.Value;
-                
-                if (matchConfig.MapType == MapType.CustomRandom && mapsData.MapsCellsData.Length > 0)
-                    matchConfig.CustomMap = (CustomMap)random.NextInt(0, mapsData.MapsCellsData.Length);
-                
-                matchConfig.MapSizePreset = mapsData.MapsSizes[(int)matchConfig.CustomMap];
-                GetCustomMapData(ref mapsData, (int)matchConfig.CustomMap, ref levelData);
-            }
+            using var cells = BuildMap(ref matchConfig, mapSizes, gameplayConfig.MapGenerationConfig, customMaps,
+                random, SystemAPI.Time.ElapsedTime, out var mapSize, out var generation);
 
-            var levelDataComponent = new LevelDataComponent { 
-                LevelData = levelData, 
-                Size = mapSizes[(int)matchConfig.MapSizePreset] 
-            };
-            var reachableCellsComponent = new LevelReachableCellsComponent {
-                Cells = ReachableCellsHelper.ComputeReachableCells(levelDataComponent)
+            // The reachable cells are read straight off the tiles, so the blob is built once, with them in.
+            using var reachableCells = ReachableCellsHelper.ComputeReachableCells(mapSize, cells);
+
+            // Jobs scheduled earlier in this frame may still be reading the previous level's blob.
+            state.EntityManager.CompleteAllTrackedJobs();
+            LevelHelper.DisposeLevel(ref _builtLevelData);
+
+            _builtLevelData = LevelHelper.BuildLevelData(cells, reachableCells.AsArray());
+
+            var levelDataComponent = new LevelDataComponent { Data = _builtLevelData, Size = mapSize };
+            var reachableCellsComponent = new LevelReachableCellsComponent { LevelData = _builtLevelData };
+            var levelSource = new LevelSourceComponent
+            {
+                Generation = generation, LevelChecksum = LevelHelper.ComputeChecksum(cells)
             };
 
             var level = state.EntityManager.CreateEntity();
@@ -110,108 +100,55 @@ namespace TanksKombat2.Server
             state.EntityManager.AddComponentData(level, gameplayConfig);
             state.EntityManager.AddComponentData(level, levelDataComponent);
             state.EntityManager.AddComponentData(level, reachableCellsComponent);
-        }
-        
-        private void GetRandomCaveMapData(ref SystemState state, MapGenerationConfig config, int2 mapSize, ref FixedList4096Bytes<MapTile> levelData)
-        {
-            int totalCells = mapSize.x * mapSize.y;
-            var cells = new NativeArray<int>(totalCells, Allocator.TempJob);
-
-            if (config.Seed == 0)
-                config.Seed = (uint)(SystemAPI.Time.ElapsedTime * 1000.0);
-
-            var generateJob = new GenerateMapJob {
-                Width = mapSize.x, Height = mapSize.y, Config = config, ResultCells = cells
-            };
-
-            generateJob.Run();
-
-            for (int i = 0; i < totalCells; i++)
-            {
-                var tile = cells[i] switch
-                {
-                    -2 => MapTile.Background3, -1 => MapTile.Background2, 0 => MapTile.Background1,
-                    1 => MapTile.Wall1, 2 => MapTile.Wall2, 3 => MapTile.Wall3,
-                    _ => MapTile.Background1
-                };
-
-                levelData.Add(tile);
-            }
-
-            cells.Dispose();
-        }
-        
-        private void GetCustomMapData(ref CustomMapsData mapsData, int mapIndex, ref FixedList4096Bytes<MapTile> levelData)
-        {
-            ref var levelCellsData = ref mapsData.MapsCellsData[mapIndex];
-            for (int i = 0; i < levelCellsData.Length; i++)
-                levelData.Add(levelCellsData[i]);
+            state.EntityManager.AddComponentData(level, levelSource);
         }
 
-        [BurstCompile]
-        private struct GenerateMapJob : IJob
+        public void OnDestroy(ref SystemState state)
         {
-            public int Width;
-            public int Height;
-            public MapGenerationConfig Config;
+            LevelHelper.DisposeLevel(ref _builtLevelData);
+        }
 
-            public NativeArray<int> ResultCells;
-
-            public void Execute()
+        // The tiles of the map the match config asks for, and its size. A cave map is generated with its seed
+        // resolved (Seed == 0 means "pick one now"), which is reported back in generation; a custom map is
+        // copied from the baked blob, with CustomRandom picking one.
+        private NativeArray<MapTile> BuildMap(ref MatchConfigComponent matchConfig, FixedList64Bytes<int2> mapSizes,
+            in MapGenerationConfig mapGeneration, in CustomMapsComponent customMaps, Random random, double elapsedTime,
+            out int2 mapSize, out MapGenerationConfig generation)
+        {
+            if (matchConfig.MapType.IsGeneratedCave())
             {
-                int totalCells = Width * Height;
-                var random = Random.CreateFromIndex(Config.Seed);
+                matchConfig.MapSizePreset = matchConfig.MapType.CaveSizePreset();
+                mapSize = mapSizes[(int)matchConfig.MapSizePreset];
 
-                for (int i = 0; i < totalCells; i++)
-                    ResultCells[i] = random.NextFloat() < Config.ChanceToStartAlive ? 1 : 0;
+                generation = mapGeneration;
+                if (generation.Seed == 0)
+                    generation.Seed = (uint)(elapsedTime * 1000.0);
 
-                var nextMap = new NativeArray<int>(totalCells, Allocator.Temp);
-
-                for (int step = 0; step < Config.NumberOfSteps; step++)
-                {
-                    for (int x = 0; x < Width; x++)
-                    {
-                        for (int y = 0; y < Height; y++)
-                        {
-                            int nbs = CountAliveNeighbours(x, y);
-                            int idx = Flatten(x, y);
-
-                            if (ResultCells[idx] > 0)
-                                nextMap[idx] = nbs >= Config.DeathLimit ? 1: 0;
-                            else
-                                nextMap[idx] = nbs > Config.BirthLimit ? 2 : -(Config.BirthLimit - nbs);
-                        }
-                    }
-
-                    for (int i = 0; i < totalCells; i++)
-                        ResultCells[i] = nextMap[i];
-                }
+                var caveTiles = new NativeArray<MapTile>(mapSize.x * mapSize.y, Allocator.TempJob);
+                MapGenerator.Generate(generation, mapSize, caveTiles);
+                return caveTiles;
             }
 
-            private int CountAliveNeighbours(int x, int y)
-            {
-                int count = 0;
-                for (int i = -1; i < 2; i++)
-                {
-                    for (int j = -1; j < 2; j++)
-                    {
-                        int nx = x + i;
-                        int ny = y + j;
+            ref var mapsData = ref customMaps.MapsDataBlob.Value;
 
-                        if (i == 0 && j == 0)
-                            continue;
+            if (matchConfig.MapType == MapType.CustomRandom && mapsData.MapsCellsData.Length > 0)
+                matchConfig.CustomMap = (CustomMap)random.NextInt(0, mapsData.MapsCellsData.Length);
 
-                        if (nx < 0 || ny < 0 || nx >= Width || ny >= Height)
-                            count++;
-                        else if (ResultCells[Flatten(nx, ny)] > 0)
-                            count++;
-                    }
-                }
+            matchConfig.MapSizePreset = mapsData.MapsSizes[(int)matchConfig.CustomMap];
+            mapSize = mapSizes[(int)matchConfig.MapSizePreset];
+            generation = default;
 
-                return count;
-            }
+            ref var source = ref mapsData.MapsCellsData[(int)matchConfig.CustomMap];
+            if (source.Length != mapSize.x * mapSize.y)
+                throw new InvalidOperationException(
+                    $"The custom map {matchConfig.CustomMap} has {source.Length} cells, but its size preset " +
+                    $"{matchConfig.MapSizePreset} is {mapSize.x}x{mapSize.y}.");
 
-            private int Flatten(int x, int y) => y * Width + x;
+            var tiles = new NativeArray<MapTile>(source.Length, Allocator.TempJob);
+            for (var i = 0; i < source.Length; i++)
+                tiles[i] = source[i];
+
+            return tiles;
         }
     }
 }

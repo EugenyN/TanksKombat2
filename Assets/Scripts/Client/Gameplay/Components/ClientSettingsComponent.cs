@@ -10,6 +10,8 @@ namespace TanksKombat2.Client
     public struct ClientSettingsComponent : IComponentData
     {
         public UnityObjectRef<TileSetConfig> TileSetConfig;
+        public UnityObjectRef<CameraConfig> CameraConfig;
+        public UnityObjectRef<InputConfig> InputConfig;
         public FixedList512Bytes<float4> PlayerColors;
         public bool HealthBars;
 

@@ -35,11 +35,11 @@ sequenceDiagram
         S->>S: "PlayerInfoComponent added to MatchState buffer<br/>(PickFreeColorIndex, Ready = IsBot || Spectator)"
         S->>C: "PlayerJoinedRpc (broadcast)"
         Note over S: ServerLevelLoadSendSystem (level exists)
-        S->>C: "LoadLevelRpc + LevelSentTag"
+        S->>C: "LoadLevelRpc (map, size, generation / CustomMap, checksum) + LevelSentTag"
         Note over S: TankSpawnSystem (not SpectatorTag, no TankSpawnedTag)
         S->>S: "spawn tank: GhostOwner, PlayerIdComponent, TankColorComponent,<br/>CommandTarget, LinkedEntityGroup, TankSpawnedTag"
         S-->>C: "tank ghost (TankStateComponent, ...)"
-        C->>C: "ClientLevelLoadSystem writes MatchConfig + LevelData<br/>into the Level singleton from LoadLevelRpc"
+        C->>C: "ClientLevelLoadSystem rebuilds the level (cave from the generation,<br/>custom map from its baked copy), checks the checksum,<br/>writes MatchConfig + LevelData into the Level singleton<br/>(a level it cannot reproduce: disconnect + reason in the HUD)"
         C->>S: "PlayerReadyRpc (round 1, WaitingForPlayers, Fire key)"
     else rejected
         S->>C: "NetworkStreamRequestDisconnect (ApprovalFailure)"
@@ -118,8 +118,8 @@ the entry is marked `Disconnected` locally to keep the scoreboard current.
   (e.g. `StartNewMatchRequestRpc`).
 - **`LevelSentTag`** is a real-client-only marker (bots are excluded from
   `ServerLevelLoadSendSystem` via `WithNone<BotConnectionTag>`); it prevents
-  duplicate `LoadLevelRpc` sends and is removed by `DestroyLevel` so the
-  snapshot is re-sent next round. Tank spawning does not depend on it.
+  duplicate `LoadLevelRpc` sends and is removed by `DestroyLevel` so the level is
+  re-sent next round. Tank spawning does not depend on it.
 - **`StartNewMatchRequestRpc`** is honored only while `MatchState == MatchFinished`
   (sent by `MatchEndViewSystem` from the match-end screen); in any other state the
   RPC entity is destroyed and ignored.

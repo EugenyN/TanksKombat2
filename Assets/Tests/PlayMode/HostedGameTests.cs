@@ -82,9 +82,11 @@ namespace TanksKombat2.Tests.PlayMode
 
             var level = PlayModeGame.GetSingleton<LevelDataComponent>(server);
             var walls = 0;
-            for (var i = 0; i < level.LevelData.Length; i++)
-                if (level.LevelData[i].IsWall())
+            foreach (var tile in level.Data.Value.Cells.ToArray())
+            {
+                if (tile.IsWall())
                     walls++;
+            }
             Assert.Greater(walls, 0, "The level has walls.");
         }
 
@@ -143,7 +145,7 @@ namespace TanksKombat2.Tests.PlayMode
             {
                 var remoteLevel = PlayModeGame.GetSingleton<LevelDataComponent>(remote);
                 Assert.AreEqual(serverLevel.Size, remoteLevel.Size);
-                Assert.AreEqual(serverLevel.LevelData.ToArray(), remoteLevel.LevelData.ToArray());
+                Assert.AreEqual(serverLevel.Data.Value.Cells.ToArray(), remoteLevel.Data.Value.Cells.ToArray());
                 Assert.AreEqual(PlayModeGame.GetSingleton<MatchConfigComponent>(server),
                     PlayModeGame.GetSingleton<MatchConfigComponent>(remote));
             }

@@ -6,8 +6,8 @@ Custom maps are created and edited with the built-in **Map Editor** (`Tools → 
 
 1. Open the editor via **Tools → Map Editor**, or double-click any `CustomMapConfig` asset
    in the Project window to open it in the editor.
-2. Click **New** and pick a map size (**Small 15×10 / Large 19×13 / ExtraLarge 38×26** —
-   the size is fixed after creation and cannot be changed).
+2. Click **New** and pick a map size (**Small 15×10 / Large 19×13 / ExtraLarge 38×26 /
+   Royal 76×52** — the size is fixed after creation and cannot be changed).
 3. Choose where to save the asset (by default `Assets/Maps/`).
 4. Paint tiles on the grid: pick one of the six tile types
    (`Background1..3`, `Wall1..3`) in the header, **LMB** paints, **RMB** erases.

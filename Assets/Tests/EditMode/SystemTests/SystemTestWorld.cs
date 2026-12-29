@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using Unity.Core;
 using Unity.Entities;
+using Unity.Scripting.LifecycleManagement;
 
 namespace TanksKombat2.Tests.EditMode.SystemTests
 {
     // EditMode fixture for system tests: a plain World that holds exactly the given systems and is
     // ticked by hand with a fixed time step, so every update is one deterministic simulation step.
     // A command buffer recorded during an update is played back at the start of the next one.
+    [NoAutoStaticsCleanup]
     internal class SystemTestWorld : IDisposable
     {
         private static readonly HashSet<Type> RootGroups = new HashSet<Type>
@@ -25,7 +27,7 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
         {
         }
 
-        protected SystemTestWorld(WorldFlags flags, params Type[] systems)
+        public SystemTestWorld(WorldFlags flags, params Type[] systems)
         {
             World = new World(GetType().Name, flags);
 
@@ -53,6 +55,9 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
         public void Dispose()
         {
             World.Dispose();
+
+            // The levels the test handed to the world live in blobs of their own.
+            TestLevelBuilder.DisposeAll();
         }
 
         public Entity CreateSingleton<T>(T value) where T : unmanaged, IComponentData

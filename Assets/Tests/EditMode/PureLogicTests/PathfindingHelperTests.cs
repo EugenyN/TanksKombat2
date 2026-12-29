@@ -74,6 +74,12 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
             new TestCaseData(SplitMap, 2, 0, 2, 0),
         };
 
+        [TearDown]
+        public void TearDown()
+        {
+            TestLevelBuilder.DisposeAll();
+        }
+
         [Test]
         public void TryFindPath_GetUpClose_GoalIsWall_EndsNextToTheGoal()
         {

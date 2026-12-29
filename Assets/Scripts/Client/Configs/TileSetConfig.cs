@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using TanksKombat2.Shared;
 using Unity.Mathematics;
 using UnityEngine;
@@ -18,12 +17,6 @@ namespace TanksKombat2.Client
         public int TilePixelSize = 16;
         public Texture2D Atlas;
 
-        [SerializeField]
-        public Dictionary<MapSizePreset, int> MapTileSizes = new ()
-        {
-            { MapSizePreset.Small, 32 }, { MapSizePreset.Large, 32 }, { MapSizePreset.ExtraLarge, 16 }
-        };
-        
         public static int GetThemeRow(MapTheme theme) => math.max((int)theme - 1, 0);
     }
 }

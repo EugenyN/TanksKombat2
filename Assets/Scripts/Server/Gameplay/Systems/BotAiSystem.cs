@@ -145,8 +145,8 @@ namespace TanksKombat2.Server
         {
             var origin = LevelHelper.WorldToGrid(transform.Position);
             
-            TryGetEnemyInLineOfFire(origin, tankStates, tankTransforms, tankEntities, out int fireDir,
-                out var enemyInLine, out bool enemyHasBullets);
+            TryGetEnemyInLineOfFire(origin, aiConfig.AttackDistance, tankStates, tankTransforms, tankEntities,
+                out int fireDir, out var enemyInLine, out bool enemyHasBullets);
             
             if (enemyInLine != Entity.Null)
             {
@@ -307,9 +307,9 @@ namespace TanksKombat2.Server
         }
 
         // Returns true if any enemy tank shares the bot's row or column with no wall
-        // between them. 'fireDir' uses LevelHelper.Directions
+        // between them and is within 'attackDistance' cells. 'fireDir' uses LevelHelper.Directions
         // indices (0=Up, 1=Right, 2=Down, 3=Left).
-        private bool TryGetEnemyInLineOfFire(int2 origin,
+        private bool TryGetEnemyInLineOfFire(int2 origin, int attackDistance,
             NativeArray<TankStateComponent> tankStates, NativeArray<LocalTransform> transforms,
             NativeArray<Entity> entities, out int fireDir, out Entity enemy, out bool hasBullets)
         {
@@ -324,6 +324,10 @@ namespace TanksKombat2.Server
                     continue;
                 
                 var enemyCell = LevelHelper.WorldToGrid(transforms[i].Position);
+                var dist = math.abs(enemyCell.x - origin.x) + math.abs(enemyCell.y - origin.y);
+                if (dist > attackDistance)
+                    continue;
+
                 if (enemyCell.x == origin.x && enemyCell.y != origin.y)
                 {
                     var dir = enemyCell.y > origin.y ? 0 : 2; // Up / Down
@@ -406,6 +410,8 @@ namespace TanksKombat2.Server
             return false;
         }
 
+        // Target selection is not limited by AttackDistance: an out-of-range tank is still chosen
+        // and pursued until the bot closes in enough to shoot it.
         private static bool FindNearestTank(Entity selfEntity, int2 origin,
             NativeArray<TankStateComponent> tankStates, NativeArray<LocalTransform> transforms, 
             NativeArray<Entity> entities, out int bestIdx)

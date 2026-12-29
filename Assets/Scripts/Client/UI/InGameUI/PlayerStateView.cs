@@ -13,7 +13,10 @@ namespace TanksKombat2.Client.UI
         [SerializeField] private TMP_Text _livesAndAmmoText;
         [SerializeField] private TMP_Text _winsText;
         [SerializeField] private TMP_Text _statusText;
-        
+
+        // Name label of the row; PlayerStatesView clones it for its summary line.
+        public TMP_Text NameText => _nameText;
+
         private PlayerInfoComponent _info;
         private int _lives;
         private int _ammo;

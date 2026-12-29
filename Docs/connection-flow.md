@@ -65,7 +65,7 @@ full `JoinApprovalRequestRpc` round trip shown above.
   (`IApprovalRpcCommand`, delivered before the game scene loads).
   `ServerConnectionApprovalSystem` validates the match is in its initial lobby
   (`MatchStateComponent.AcceptsJoiners()`: `WaitingForPlayers`, round 1) and the
-  8-player cap; on success it adds `ConnectionApproved` + `JoinedPlayerComponent`
+  16-player cap (`ConnectionUtils.MaxSessionPlayers`); on success it adds `ConnectionApproved` + `JoinedPlayerComponent`
   (+ `SpectatorTag` for spectators). `NetworkStreamInGame` is added in a second
   pass.
 - **Rejection reason reporting**: NetCode destroys the client's connection entity the same
@@ -82,6 +82,14 @@ full `JoinApprovalRequestRpc` round trip shown above.
   which appends a `PlayerInfoComponent` entry to the ghosted player-info buffer on
   the `MatchState` singleton and broadcasts the join notification only after the
   `NetworkId` is assigned.
+- **Level transfer** carries no tile data: `LoadLevelRpc` names the map
+  (`MatchConfigComponent`), its size, the generation parameters of a cave (seed
+  resolved) or the `CustomMap` to play, and a checksum of the tiles. The client
+  rebuilds the same level itself — caves with the shared `MapGenerator`, custom
+  maps from its own baked `CustomMapsComponent`. A level it cannot reproduce
+  (another checksum, a map it does not have) is never applied: the client logs
+  the error, requests a disconnect with `BadProtocolVersion` and leaves the
+  reason in `LocalDisconnectReasonComponent` for the HUD's status line to show.
 - **Tank spawning** happens exclusively in `TankSpawnSystem`, once per round per
   connection: it requires the level to exist (`LevelDataComponent`), a
   `JoinedPlayerComponent` connection that is not a `SpectatorTag`, and no

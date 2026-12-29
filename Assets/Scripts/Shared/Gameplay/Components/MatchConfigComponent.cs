@@ -11,6 +11,7 @@ namespace TanksKombat2.Shared
         SmallCave,
         LargeCave,
         ExtraLargeCave,
+        RoyalCave,
         CustomRandom,
         Custom
     }
@@ -50,7 +51,8 @@ namespace TanksKombat2.Shared
     {
         Small,
         Large,
-        ExtraLarge
+        ExtraLarge,
+        Royal
     }
 
     public enum MapTheme

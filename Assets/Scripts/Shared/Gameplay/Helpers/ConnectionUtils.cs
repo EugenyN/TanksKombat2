@@ -6,7 +6,7 @@ namespace TanksKombat2.Shared
 {
     public static class ConnectionUtils
     {
-        public const int MaxSessionPlayers = 8;
+        public const int MaxSessionPlayers = 16;
         public const int BotNetworkIdBase = 100001;
 
         public static bool IsBotNetworkId(int networkId) => networkId >= BotNetworkIdBase;

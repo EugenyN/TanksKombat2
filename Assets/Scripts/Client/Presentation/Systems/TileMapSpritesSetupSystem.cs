@@ -33,10 +33,6 @@ namespace TanksKombat2.Client
         {
             var levelData = SystemAPI.GetSingleton<LevelDataComponent>();
 
-            // Never bake against the default empty grid (before the first LoadLevelRpc).
-            if (levelData.LevelData.IsEmpty)
-                return;
-
             // Level changed -> invalidate every baked frame (structural change, outside the
             // iterator); the one-shot cycle below re-bakes them against the fresh grid.
             if (SystemAPI.HasSingleton<LoadLevelRpc>() && !_allWallsQuery.IsEmptyIgnoreFilter)

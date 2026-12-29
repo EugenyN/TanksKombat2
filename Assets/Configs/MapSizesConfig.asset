@@ -25,3 +25,7 @@ MonoBehaviour:
     value:
       x: 38
       y: 26
+  - key: 3
+    value:
+      x: 76
+      y: 52

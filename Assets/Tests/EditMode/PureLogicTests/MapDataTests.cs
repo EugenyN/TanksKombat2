@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using TanksKombat2.Client;
@@ -10,7 +9,6 @@ using TanksKombat2.Server;
 using TanksKombat2.Shared;
 using Unity.Collections;
 using Unity.Mathematics;
-using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
 
@@ -46,21 +44,72 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         }
 
         [Test]
-        public void LargestMap_FitsTheLevelDataAndReachableCellsBuffers()
+        public void LargestMap_FitsTheReachableCellIndices()
         {
+            // The reachable cells of a level are collected by cell index in a ushort list
+            // (PathfindingHelper.FindReachableCells).
             var largestCellCount = LoadMapSizes().MapSizes.Values.Max(size => size.x * size.y);
-            var levelDataField = typeof(LoadLevelRpc).GetField(nameof(LoadLevelRpc.LevelData));
-            Assert.IsNotNull(levelDataField, $"{nameof(LoadLevelRpc.LevelData)} must be a public field.");
-            var capacityAttribute = levelDataField.GetCustomAttribute<GhostFixedListCapacityAttribute>();
-            Assert.IsNotNull(capacityAttribute, $"{nameof(LoadLevelRpc.LevelData)} must declare its replicated capacity.");
 
             Assert.Greater(largestCellCount, 0);
-            Assert.LessOrEqual(largestCellCount, (int)capacityAttribute.Capacity,
-                $"The largest map must fit the replicated {nameof(LoadLevelRpc.LevelData)}.");
-            Assert.LessOrEqual(largestCellCount, default(FixedList4096Bytes<MapTile>).Capacity,
-                "The largest map must fit a FixedList4096Bytes<MapTile>.");
-            Assert.LessOrEqual(largestCellCount, default(FixedList4096Bytes<ushort>).Capacity,
-                "The largest map must fit the FixedList4096Bytes<ushort> of reachable cells.");
+            Assert.LessOrEqual(largestCellCount, ushort.MaxValue,
+                "The largest map must fit the ushort cell indices the reachable region is collected with.");
+        }
+
+        private static CameraConfig LoadCameraConfig()
+        {
+            var cameraConfig = AssetDatabase.LoadAssetAtPath<CameraConfig>(CameraConfig.DefaultAssetPath);
+            Assert.IsNotNull(cameraConfig, $"Camera config asset is missing: {CameraConfig.DefaultAssetPath}");
+            Assert.IsNotEmpty(cameraConfig.ZoomLevels, "Camera config must offer at least one zoom level.");
+            return cameraConfig;
+        }
+
+        [Test]
+        public void CameraConfig_HasAscendingZoomLevels()
+        {
+            var cameraConfig = LoadCameraConfig();
+
+            for (var i = 1; i < cameraConfig.ZoomLevels.Length; i++)
+                Assert.Greater(cameraConfig.ZoomLevels[i], cameraConfig.ZoomLevels[i - 1],
+                    "Zoom levels must be ascending (farthest to closest).");
+        }
+
+        [Test]
+        public void CameraConfig_HasDeadZoneForEveryZoomLevel()
+        {
+            var cameraConfig = LoadCameraConfig();
+
+            Assert.AreEqual(cameraConfig.ZoomLevels.Length, cameraConfig.DeadZoneCells.Length,
+                "Every zoom level must have its own dead zone size in cells.");
+            foreach (var deadZone in cameraConfig.DeadZoneCells)
+                Assert.IsTrue(deadZone.x > 0 && deadZone.y > 0,
+                    $"Dead zone sizes in cells must be positive, got {deadZone}.");
+        }
+
+        [Test]
+        public void CameraConfig_HasValidDefaultZoomIndexForEveryPreset()
+        {
+            // The default zoom is looked up by preset; a missing entry falls back to the first level.
+            var cameraConfig = LoadCameraConfig();
+
+            foreach (MapSizePreset preset in Enum.GetValues(typeof(MapSizePreset)))
+            {
+                Assert.IsTrue(cameraConfig.DefaultZoomIndices.ContainsKey(preset),
+                    $"No default zoom index is set for preset {preset}.");
+                var index = cameraConfig.DefaultZoomIndices[preset];
+                Assert.That(index, Is.InRange(0, cameraConfig.ZoomLevels.Length - 1),
+                    $"The default zoom index of preset {preset} must point into ZoomLevels.");
+            }
+        }
+
+        [TestCase(MapSizePreset.Small, 40f)]
+        [TestCase(MapSizePreset.Large, 32f)]
+        [TestCase(MapSizePreset.ExtraLarge, 16f)]
+        [TestCase(MapSizePreset.Royal, 16f)]
+        public void CameraConfig_DefaultZoomPerPreset(MapSizePreset preset, float expectedPixelsPerTile)
+        {
+            var cameraConfig = LoadCameraConfig();
+            var index = cameraConfig.DefaultZoomIndices[preset];
+            Assert.AreEqual(expectedPixelsPerTile, cameraConfig.ZoomLevels[index]);
         }
 
         [Test]

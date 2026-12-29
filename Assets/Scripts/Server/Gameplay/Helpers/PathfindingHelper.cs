@@ -124,20 +124,27 @@ namespace TanksKombat2.Server
 
             return outPath.Length > 0;
         }
-        // Flood-fill BFS from 'start'. Collects indices of all reachable walkable cells
-        // into 'result'. 'visited' is accumulated across calls so previously explored
+        // Walkable cell of a tile grid that is not a blob yet: inside the grid and not a wall.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsWalkable(int2 size, NativeArray<MapTile> cells, int2 gridPos)
+        {
+            return LevelHelper.Contains(size, gridPos) && !cells[LevelHelper.Index(size, gridPos)].IsWall();
+        }
+
+        // Flood-fill BFS from 'start' over the grid of the given size and tiles. Collects indices of all
+        // reachable walkable cells into 'result'. 'visited' is accumulated across calls so previously explored
         // regions are automatically excluded — caller passes the same map repeatedly.
-        public static void FindReachableCells(in LevelDataComponent level, int2 start, NativeHashSet<int> visited,
+        public static void FindReachableCells(int2 size, NativeArray<MapTile> cells, int2 start, NativeHashSet<int> visited,
             NativeList<ushort> result)
         {
             result.Clear();
 
-            if (!level.IsWalkable(start))
+            if (!IsWalkable(size, cells, start))
                 return;
 
             using var frontier = new NativeQueue<int>(Allocator.Temp);
 
-            var startIdx = level.Index(start);
+            var startIdx = LevelHelper.Index(size, start);
             // The start was flooded by an earlier call: its whole region is already in 'visited'.
             if (visited.Contains(startIdx))
                 return;
@@ -148,14 +155,14 @@ namespace TanksKombat2.Server
 
             while (frontier.TryDequeue(out var current))
             {
-                var currentCell = level.GridPos(current);
+                var currentCell = LevelHelper.GridPos(size, current);
                 for (var d = 0; d < 4; d++)
                 {
                     var next = currentCell + LevelHelper.Direction(d);
-                    if (!level.IsWalkable(next))
+                    if (!IsWalkable(size, cells, next))
                         continue;
 
-                    var nextIdx = level.Index(next);
+                    var nextIdx = LevelHelper.Index(size, next);
                     if (visited.Contains(nextIdx))
                         continue;
 

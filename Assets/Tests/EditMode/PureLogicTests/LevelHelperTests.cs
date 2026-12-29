@@ -3,12 +3,20 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TanksKombat2.Shared;
+using Unity.Collections;
+using Unity.Entities;
 using Unity.Mathematics;
 
 namespace TanksKombat2.Tests.EditMode.PureLogicTests
 {
     public class LevelHelperTests
     {
+        [TearDown]
+        public void TearDown()
+        {
+            TestLevelBuilder.DisposeAll();
+        }
+
         [TestCase(0, 0, 1)]
         [TestCase(1, 1, 0)]
         [TestCase(2, 0, -1)]
@@ -117,6 +125,46 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
                 "#....");
 
             Assert.AreEqual(expected, level.IsWalkable(new int2(x, y)), $"Cell ({x}, {y}).");
+        }
+
+        [Test]
+        public void BuildLevelData_CopiesCells_And_DisposeLevel_ClearsTheReference()
+        {
+            using var cells = new NativeArray<MapTile>(
+                new[] { MapTile.Background1, MapTile.Wall1, MapTile.Background2 }, Allocator.TempJob);
+            using var reachableCells = new NativeArray<ushort>(new ushort[] { 0, 2 }, Allocator.TempJob);
+
+            var tilesOnly = LevelHelper.BuildLevelData(cells);
+            Assert.AreEqual(3, tilesOnly.Value.Cells.Length);
+            Assert.AreEqual(0, tilesOnly.Value.ReachableCount);
+            CollectionAssert.AreEqual(new byte[] { 0, 0, 0 }, tilesOnly.Value.ReachableFlags.ToArray());
+            LevelHelper.DisposeLevel(ref tilesOnly);
+
+            var data = LevelHelper.BuildLevelData(cells, reachableCells);
+            try
+            {
+                Assert.AreEqual(MapTile.Wall1, data.Value.Cells[1]);
+                Assert.AreEqual(2, data.Value.ReachableCount);
+                CollectionAssert.AreEqual(new byte[] { 1, 0, 1 }, data.Value.ReachableFlags.ToArray());
+            }
+            finally
+            {
+                LevelHelper.DisposeLevel(ref data);
+            }
+
+            Assert.IsFalse(data.IsCreated);
+            // Freeing an already freed level changes nothing.
+            LevelHelper.DisposeLevel(ref data);
+            Assert.IsFalse(data.IsCreated);
+        }
+
+        [Test]
+        public void BuildLevelData_WithAReachableCellOutsideTheLevel_Throws()
+        {
+            using var cells = new NativeArray<MapTile>(new[] { MapTile.Background1, MapTile.Wall1 }, Allocator.TempJob);
+            using var reachableCells = new NativeArray<ushort>(new ushort[] { 2 }, Allocator.TempJob);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => LevelHelper.BuildLevelData(cells, reachableCells));
         }
 
         [TestCase(0)]

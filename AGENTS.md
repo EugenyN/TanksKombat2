@@ -4,19 +4,14 @@ Guidance for AI assistants (and humans) working in this repository.
 
 ## 1. Project Overview
 
-- **Goal**: R&D project exploring **NetCode for Entities** in a **competitive multiplayer game with fast-paced gameplay**.
-- **Genre / style**: 2D **retro pixel-art** (NES/SNES era) tank battles.
-- **Language**: **English — everywhere**. Code, identifiers, comments, `Debug.Log`
-  /log/error messages, UI strings, and **documentation** (`.md` files, diagrams,
-  READMEs) must all be written in English.
+- **Goal**: R&D project exploring Unity NetCode in a competitive multiplayer game with fast-paced gameplay.
+- **Genre / style**: 2D retro pixel-art (NES/SNES era) tank battles.
+- **Language**: English — everywhere. Code, identifiers, comments and documentation.
 
 ## 2. Environment & Platforms
 
-- **Engine**: Unity **6000.7**, URP 17.7.
-- **Core packages**: Entities 6.7, NetCode 7.3, Unity Networking Transport, Unity Services Multiplayer (Relay and Direct Connection).
-- **Primary platform**: **Windows Self-Hosted** (client build profile `Windows Self-Hosted.asset`).
-- **Secondary platforms**: **Android** (mobile client + host via `Android Self-Hosted.asset`),
-  **Linux Self-Hosted** incl. Steam Deck (`Linux Self-Hosted.asset`), **Dedicated Server** (`Windows Server.asset`).
+- **Engine and core packages**: Unity 6000.7, URP 17.7, Entities 6.7, NetCode 7.3, Unity Services Multiplayer (Relay and Direct Connection).
+- **Platforms**: Windows Self-Hosted (primary platform), Android Self-Hosted, Linux Self-Hosted (eg. Steam Deck), Windows Dedicated Server
 
 ## 3. Directory Layout
 
@@ -48,6 +43,8 @@ Assets/
     PlayMode/             end-to-end tests (HostedGameTests, DiagTests, PlayModeGame helper)
 ```
 
+Never touch generated/cache folders: `Library/`, `Temp/`, `Obj/`, `UserSettings/`, `SceneDependencyCache/`.
+
 ## 4. Assembly & World Architecture
 
 Each major folder is its own assembly via `.asmdef`. NetCode creates separate
@@ -69,60 +66,45 @@ filtered into them by `defineConstraints`:
 
 ## 5. Rendering
 
-- All tiles & sprites use the custom URP Unlit shader **`TanksKombat2/TiledAtlasUnlit`**
+- All tiles & sprites use the custom URP Unlit shader `TanksKombat2/TiledAtlasUnlit`
   (`Assets/Materials/Shaders/TiledAtlasUnlit.shader`) with atlas-frame selection
   (`_Columns`/`_Rows`/`_Frame`) and DOTS-instancing support.
 - Sprite animation is driven per-entity via the `_Frame` material property
   (`SpriteAnimationSystem`, `MaterialPropertyFrame`, `PlayAnimation`).
-- Orthographic camera with fixed logical resolution **864×480 (16:9)** and
-  **32 units per tile**, enforced by `FixedAspectCamera`.
+- Orthographic camera with fixed logical resolution 864×480 (18:10) and
+  32 units per tile, enforced by `FixedAspectCamera`.
 
 ## 6. ECS & NetCode Conventions
 
-**Two system types coexist — pick the right one:**
+- Default to `ISystem` (`partial struct`, `[BurstCompile]`, `IJobEntity`) for all
+  simulation & presentation systems. Use **`SystemBase`** (partial class) only for
+  managed code or service-consumed systems (`World.GetExistingSystemManaged<>` — UI, audio, camera).
+- **No managed components.** Don't create class-based `IComponentData`, don't use
+  `SystemAPI.ManagedAPI` / `AddComponentObject`. Store a `UnityObjectRef<T>` field in a normal
+  unmanaged struct, fill it in a Baker via implicit conversion, dereference via `.Value` —
+  see `ServerMapSizesComponent` / `AudioSettingsData` and `ServerLevelLoadSystem` for usage.
+- **Naming**: systems → `*System`, components → `*Component`, tags → `*Tag`.
+  RPCs / commands / events live in `Shared/Gameplay/Commands` and `Shared/Gameplay/Components`.
+- **Comments**: every system and component gets a 1–2 line `//` header describing what it does
+  (note the owner — server authority, client presentation, shared prediction — where non-obvious).
+  Comments and `Debug.Log`/error messages must be in English.
+- **Update groups**: shared, predicted gameplay systems declare
+  `[UpdateInGroup(typeof(PredictedSimulationSystemGroup))]` (see `TankMovementSystem`).
+- **Helpers** (re-use, don't reinvent): `LevelHelper`, `CollisionWorld`, `GameUtils`,
+  `PlayerScoreHelper` — all in `Shared/Gameplay/Helpers`.
 
-- **`SystemBase`** (`partial class`) — use **only** when the system deals with
-  **managed code**: it holds a managed field/reference, or it is meant to be consumed
-  as a service via `World.GetExistingSystemManaged<>` (e.g. UI/view systems, audio, camera).
-- **`ISystem`** (`partial struct`, `[BurstCompile]`, `IJobEntity`) — use in **all other
-  cases**: unmanaged high-frequency simulation & presentation effects (movement, bullets,
-  hits, animation, spawn).
-
-If in doubt, default to `ISystem`; reach for `SystemBase` only when managed data or the
-service pattern forces it.
-
-**Managed references in components — use `UnityObjectRef<T>`, not managed components:**
-- Do **not** create class-based (`IComponentData`) components, do **not** use
-  `SystemAPI.ManagedAPI` / `AddComponentObject` to pass Unity objects into systems.
-- Instead, store a `UnityObjectRef<T>` field inside a normal unmanaged `struct : IComponentData`
-  (see `ServerMapSizesComponent`, `AudioSettingsData`), fill it in a Baker via implicit
-  conversion (`Config = authoring.MapSizesConfig`), and dereference it in systems via
-  `UnityObjectRef<T>.Value` (e.g. `SystemAPI.GetSingleton<ServerMapSizesComponent>().Config.Value`,
-  see `ServerLevelLoadSystem`).
-
-**Naming:**
-- Systems → `*System`, components → `*Component`, tags → `*Tag`.
-- RPCs / commands / events live in `Shared/Gameplay/Commands` and `Shared/Gameplay/Components`.
-
-**Comments:**
-- Every system and component **must** be preceded by a comment (`//`) describing
-  what it does. Keep it to 1–2 lines; note the responsibility/owner (server authority,
-  client presentation, shared prediction, etc.) where it isn't obvious.
-- Comments and `Debug.Log`/error messages **must be in English**
-
-**Update groups:**
-- Shared, predicted gameplay systems declare `[UpdateInGroup(typeof(PredictedSimulationSystemGroup))]`
-  (see `TankMovementSystem`).
-
-**Networking:**
-- Networked state goes through NetCode: **ghosts**, **RPCs**, `IGhostInput`, `ICommandData`.
-- Ghost/RPC scaffolding is produced by the **NetCode source generator** from templates in
-  `Assets/Scripts/NetCodeGen/Templates/*.NetCodeSourceGenerator.additionalfile` —
-  **do not hand-edit** those `.additionalfile`s or generated output; change the model/types instead.
-- User-defined ghost sub-types/templates live in `NetCodeGen/UserDefined/`.
-
-**Helpers** (re-use, don't reinvent): `LevelHelper`, `CollisionWorld`, `GameUtils`,
-`PlayerScoreHelper` — all in `Shared/Gameplay/Helpers`.
+**Level data:**
+- `LevelDataComponent` holds only `int2 Size` and a `BlobAssetReference<LevelData>` (tiles +
+  reachable cells live in the blob). Build it with `LevelHelper.BuildLevelData`, read tiles
+  through `LevelHelper.GetTile`, free it with `LevelHelper.DisposeLevel`. Whoever builds a
+  level owns its blob (`ServerLevelLoadSystem`, `ClientLevelLoadSystem`).
+- A `BlobArray`/`BlobPtr` offset is relative to the field itself, so a copy of one still points
+  into the blob — the hazard is the blob's lifetime: every copy (and every `LevelDataComponent`)
+  is dangling once the owner frees the blob. Never declare a `BlobArray` as a field outside a
+  blob (`[MayOnlyLiveInBlobStorage]`); read blob data through `ref` where you can.
+- Cave maps are generated by the shared, deterministic `MapGenerator`: the server sends
+  `LoadLevelRpc` with the generation parameters (seed resolved) or the `CustomMap`, plus a
+  checksum; every client rebuilds the same level itself.
 
 ## 7. Network Architecture
 
@@ -133,33 +115,27 @@ service pattern forces it.
     hit, bonus, disconnect — see `Shared/Gameplay/Commands`).
 - **Server topologies supported**: both **self-hosted** (a player hosts client + server
   in one process) and **dedicated server** (`Windows Server` build profile).
-- **Host world modes**: the self-host default is the **single-world host**
-  (`NetCodeConfig.HostWorldModeSelection = SingleWorld`, set on the global
-  `Assets/Settings/NetCodeConfig.asset` — Project Settings → Multiplayer): one `HostWorld`
+- **Host world modes**: the self-host default is the **single-world host** one `HostWorld`
   acts as both client and server, a fake `LocalConnection` represents the host player,
   there is no IPC self-connect and no approval round trip for the host (see
   `Docs/connection-flow.md`). The **binary worlds** model (`ClientWorld` + `ServerWorld`
-  joined over IPC) remains available via the same config (`HostWorldModeSelection =
-  BinaryWorlds`); client code already keys off the `LocalConnection` singleton, so both
-  modes work.
+  joined over IPC) remains available via the same config; client code already keys off 
+  the `LocalConnection` singleton, so both modes work.
 - **Connection types** (selected at runtime via `GameSettings.ConnectionMode`):
   1. **Direct IP** — connect to a host by IP address + port (default port **7979**).
-  2. **Unity Relay** — routed through **Unity Multiplayer Services** + **Unity Relay**
-     (`ConnectionManager`, `CustomDriverConstructor`).
+  2. **Unity Relay** — routed through **Unity Multiplayer Services** + **Unity Relay**.
 - **Host migration**: not implemented — scaffolding exists (`HostMigrationSystem`) but
   the feature is disabled / unfinished; do not assume it works.
 
 ## 8. Scenes & Bootstrap
 
-The project has **two entry scenes, both launchable from the Editor Play button:**
+The project has two entry scenes, both launchable from the Editor Play button:
 
 - **`Assets/Scenes/Frontend.unity`** — main menu flow. `GameBootstrap` detects the
   `Frontend` scene name and creates **only the Local world**; connection is started manually
   from the menu (`ConnectionManager`).
 - **`Assets/Scenes/GameScene.unity`** (+ `SubScene/GameEntityScene.unity` for baking) —
-  quick-start: bootstrap runs `CreateDefaultClientServerWorlds()` with **auto-connect on port 7979**.
-  In single-world host mode (see §7) this creates one `HostWorld` and skips the loopback
-  self-connect; thin clients still auto-connect as usual.
+  quick-start: bootstrap runs `CreateDefaultClientServerWorlds()` with auto-connect on port 7979.
 
 Runtime behavior is dispatched in `GameBootstrap.Initialize()` based on the active scene name.
 The port can be overridden on a build via the `-port <n>` command-line argument (`CommandLineUtils`).
@@ -167,41 +143,34 @@ The port can be overridden on a build via the `-port <n>` command-line argument 
 ## 9. Testing
 
 Tests live in `Assets/Tests/` (`TanksKombat2.Tests.EditMode` / `.PlayMode` assemblies,
-gated by `UNITY_INCLUDE_TESTS` — never shipped in builds). Run via
-`Window → General → Test Runner`. Where to put new tests:
+gated by `UNITY_INCLUDE_TESTS` — never shipped in builds). Where to put new tests:
 
-- **`EditMode/PureLogicTests/`** — pure logic: helpers, config parsing, CLI args, enums.
-- **`EditMode/SystemTests/`** — gameplay systems in fake worlds; use the existing
+- `EditMode/PureLogicTests/` — pure logic: helpers, config parsing, CLI args, enums.
+- `EditMode/SystemTests/` — gameplay systems in fake worlds; use the existing
   `SystemTestWorld` / `PredictedGameplayWorld` / `TestLevelBuilder` helpers.
-- **`PlayMode/`** — end-to-end tests with real client/server/host worlds
+- `PlayMode/` — end-to-end tests with real client/server/host worlds
   (`HostedGameTests`, diagnostics in `DiagTests`, shared setup in `PlayModeGame`).
 
 Add a test for new shared-simulation logic where practical.
 
+**Run tests from CLI**: `unity test . --mode EditMode` / `unity test . --mode PlayMode`
+(`--filter "Namespace.Test"` to narrow, `--output <path>` for the NUnit report).
+
 ## 10. Build & Run
 
-This document intentionally does **not** define CLI build commands — build from the Editor:
+The project builds with the **Unity CLI** (`unity`, install: `irm https://unity.com/install.ps1 | iex` on Windows).
+Build Profiles live in `Assets/Settings/Build Profiles/` (see `unity build --list-profiles .`).
+`--output` is the **executable/artifact file path** (not a folder), so each platform gets its
+own folder under `Build/` and the executable is named `TanksKombat2`:
 
-- **Client (Windows Self-Hosted)**: `File → Build Profiles → Windows Self-Hosted → Build`.
-- **Dedicated Server (Windows)**: Build Profile `Windows Server`.
-- **Android**: add/select an Android Build Profile and build from there.
-- **Thin client** (for testing): PlayMode Tools → enable thin client mode.
-- **In-Editor play**: open `Frontend.unity` (menu flow) or `GameScene.unity` (auto-connect quick-start) and press Play.
+- **Client (Windows Self-Hosted)**: `unity build . --profile "Windows Self-Hosted" --output ./Build/TanksKombat2_Windows/TanksKombat2.exe`
+- **Dedicated Server (Windows)**: `unity build . --profile "Windows Server" --output ./Build/TanksKombat2_WindowsServer/TanksKombat2.exe`
+- **Linux Self-Hosted**: `unity build . --profile "Linux Self-Hosted" --output ./Build/TanksKombat2_Linux/TanksKombat2.x86_64`
+- **Android Self-Hosted**: `unity build . --profile "Android Self-Hosted" --output ./Build/TanksKombat2_Android/TanksKombat2.apk`
+  (signing: `--android-debug-key` for verification builds, keystore flags for release).
 
 ## 11. Git Conventions
 
-- Single working branch: **`main`**. Direct commits to `main` are fine.
 - Commit messages: free-form (e.g. `Tanks WIP`, `PlayerReady logic, build configs`).
-- **Never commit unless the user explicitly asks for it.** Making changes in the
+- Never commit unless the user explicitly asks for it. Making changes in the
   working tree is fine, but `git commit` (and push) happens only on an explicit request.
-
-## 12. Do / Don't for AI
-
-**Don't:**
-- Touch generated/cache folders: `Library/`, `Temp/`, `Obj/`, `UserSettings/`, `SceneDependencyCache/`.
-- Introduce `UnityEngine` singletons for networked state — use ghosts/RPCs.
-
-**Do:**
-- Follow the §6 conventions (comments, naming, update groups, `ISystem` vs `SystemBase`).
-- Add/extend tests for new shared-simulation logic where practical (see §9).
-- Drive level/collision lookups through `LevelHelper` / `CollisionWorld`.

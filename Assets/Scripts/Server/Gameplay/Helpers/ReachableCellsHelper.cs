@@ -13,26 +13,40 @@ namespace TanksKombat2.Server
     // cells, and Burst-compiled flood-fill that computes the region itself (ComputeReachableCells).
     public static class ReachableCellsHelper
     {
+        // A flag per level cell makes this a lookup. A cell outside the level is never reachable.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsReachable(this ref LevelReachableCellsComponent reachableCells, in int2 size,
             in int2 gridPos)
         {
-            return reachableCells.Cells.Contains((ushort)LevelHelper.Index(size, gridPos));
+            return LevelHelper.Contains(size, gridPos) && reachableCells.Flags[LevelHelper.Index(size, gridPos)] != 0;
         }
 
-        public static bool TryFindSpawnPosition(this in LevelReachableCellsComponent reachableCells, in int2 size,
+        // The rank-th cell of the region in row-major order; rank must be below Count. One pass over the flags,
+        // which a spawn can afford.
+        public static int2 CellOfRank(this ref LevelReachableCellsComponent reachableCells, in int2 size, int rank)
+        {
+            ref var flags = ref reachableCells.Flags;
+            for (var index = 0; index < flags.Length; index++)
+            {
+                if (flags[index] == 0)
+                    continue;
+                if (rank-- == 0)
+                    return LevelHelper.GridPos(size, index);
+            }
+
+            throw new System.ArgumentOutOfRangeException(nameof(rank));
+        }
+
+        public static bool TryFindSpawnPosition(this ref LevelReachableCellsComponent reachableCells, in int2 size,
             ref Random rand, NativeArray<LocalTransform> avoidTransforms, out int2 resultPosition)
         {
-            if (reachableCells.Cells.Length == 0)
-            {
-                resultPosition = default;
+            resultPosition = default;
+            if (!reachableCells.LevelData.IsCreated || reachableCells.Count == 0)
                 return false;
-            }
 
             for (var attempt = 0; attempt < 5; attempt++)
             {
-                var index = rand.NextInt(reachableCells.Cells.Length);
-                resultPosition = LevelHelper.GridPos(size, reachableCells.Cells[index]);
+                resultPosition = reachableCells.CellOfRank(size, rand.NextInt(reachableCells.Count));
 
                 if (IsEntityOnPosition(avoidTransforms, resultPosition))
                     continue;
@@ -56,23 +70,24 @@ namespace TanksKombat2.Server
             return false;
         }
         
-        private static bool TryFindNearestWalkableToCenter(in LevelDataComponent level, NativeHashSet<int> visited,
+        // The walkable, not yet visited cell nearest to the centre of the grid, where a region is searched from.
+        private static bool TryFindNearestWalkableToCenter(int2 size, NativeArray<MapTile> cells, NativeHashSet<int> visited,
             out int2 result)
         {
-            var center = level.Size / 2;
+            var center = size / 2;
             var bestDist = int.MaxValue;
             result = default;
             var found = false;
 
-            for (var i = 0; i < level.LevelData.Length; i++)
+            for (var i = 0; i < cells.Length; i++)
             {
-                if (level.LevelData[i].IsWall())
+                if (cells[i].IsWall())
                     continue;
 
                 if (visited.Contains(i))
                     continue;
 
-                var cell = level.GridPos(i);
+                var cell = LevelHelper.GridPos(size, i);
                 var dist = math.abs(cell.x - center.x) + math.abs(cell.y - center.y);
 
                 if (dist < bestDist)
@@ -86,16 +101,14 @@ namespace TanksKombat2.Server
             return found;
         }
 
-        // Runs the whole multi-region flood-fill inside a single Burst job
-        public static FixedList4096Bytes<ushort> ComputeReachableCells(in LevelDataComponent level)
+        // The largest reachable region of a level given as its size and tiles, which need not be a blob yet;
+        // empty when no region has ten cells. The caller owns the list, a TempJob: free it before the frame ends.
+        public static NativeList<ushort> ComputeReachableCells(int2 size, NativeArray<MapTile> cells)
         {
-            using var result = new NativeList<ushort>(Allocator.TempJob);
-            var job = new FindReachableRegionsJob { Level = level, Result = result, MinRegionCells = 10 };
+            var result = new NativeList<ushort>(Allocator.TempJob);
+            var job = new FindReachableRegionsJob { Size = size, Cells = cells, Result = result, MinRegionCells = 10 };
             job.RunByRef();
-
-            var cells = new FixedList4096Bytes<ushort>();
-            cells.AddRange(job.Result);
-            return cells;
+            return result;
         }
 
 
@@ -105,22 +118,23 @@ namespace TanksKombat2.Server
         [BurstCompile]
         private struct FindReachableRegionsJob : IJob
         {
-            public LevelDataComponent Level;
+            public int2 Size;
+            [ReadOnly] public NativeArray<MapTile> Cells;
             public NativeList<ushort> Result;
             public int MinRegionCells;
 
             public void Execute()
             {
-                var visited = new NativeHashSet<int>(Level.LevelData.Length, Allocator.Temp);
+                var visited = new NativeHashSet<int>(Cells.Length, Allocator.Temp);
                 var region = new NativeList<ushort>(Allocator.Temp);
                 var best = new NativeList<ushort>(Allocator.Temp);
 
                 while (true)
                 {
-                    if (!TryFindNearestWalkableToCenter(in Level, visited, out var start))
+                    if (!TryFindNearestWalkableToCenter(Size, Cells, visited, out var start))
                         break;
 
-                    PathfindingHelper.FindReachableCells(Level, start, visited, region);
+                    PathfindingHelper.FindReachableCells(Size, Cells, start, visited, region);
 
                     // Keep the largest region seen so far. FindReachableCells clears 'region'
                     // on entry, so the swapped-out buffer is reused without extra allocation.

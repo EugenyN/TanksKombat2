@@ -5,9 +5,10 @@ using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
 
-namespace TanksKombat2.Server
+namespace TanksKombat2.Shared
 {
-    // Custom map configs per map id; baked into a single blob asset consumed by the server level loader.
+    // Custom map configs per map id, baked into a single blob asset (CustomMapsComponent). It is baked into
+    // client worlds as well as server worlds: clients rebuild the level of a custom map from their own copy.
     [DisallowMultipleComponent]
     public class CustomMapsAuthoring : MonoBehaviour
     {

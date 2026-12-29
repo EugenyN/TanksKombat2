@@ -29,11 +29,10 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
             // A 4x3 open level: every cell is a spawn cell.
             var level = _test.EntityManager.CreateEntity(
                 typeof(LevelDataComponent), typeof(LevelReachableCellsComponent), typeof(MatchConfigComponent));
-            _test.EntityManager.SetComponentData(level, TestLevelBuilder.BuildLevel("....", "....", "...."));
-            var reachableCells = new LevelReachableCellsComponent();
-            for (ushort index = 0; index < LevelSize.x * LevelSize.y; index++)
-                reachableCells.Cells.Add(index);
-            _test.EntityManager.SetComponentData(level, reachableCells);
+            var allCells = Enumerable.Range(0, LevelSize.x * LevelSize.y).Select(index => (ushort)index).ToArray();
+            var levelData = TestLevelBuilder.BuildLevel(allCells, "....", "....", "....");
+            _test.EntityManager.SetComponentData(level, levelData);
+            _test.EntityManager.SetComponentData(level, TestLevelBuilder.ReachableCellsOf(levelData));
             _test.EntityManager.SetComponentData(level, MatchConfigComponent.Default);
 
             var matchState = _test.EntityManager.CreateEntity(typeof(MatchStateComponent));

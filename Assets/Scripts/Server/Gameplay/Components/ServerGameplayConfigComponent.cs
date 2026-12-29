@@ -7,16 +7,6 @@ using UnityEngine;
 namespace TanksKombat2.Server
 {
     [Serializable]
-    public struct MapGenerationConfig
-    {
-        public uint Seed;
-        public float ChanceToStartAlive;
-        public int NumberOfSteps;
-        public int DeathLimit;
-        public int BirthLimit;
-    }
-
-    [Serializable]
     public struct GameModeConfigs
     {
         public GameModeConfig Standard;
@@ -51,6 +41,9 @@ namespace TanksKombat2.Server
 
         public float AttackChanceSkillFactor;
 
+        [Tooltip("Maximum distance (in cells) at which the bot can shoot an enemy in its line of fire.")]
+        public int AttackDistance;
+
         [Tooltip("Probability of making a one-cell strafe step sideways when standing on the firing line.")]
         [Range(0f, 1f)]
         public float StrafeChance;
@@ -64,9 +57,10 @@ namespace TanksKombat2.Server
         public int EscapeAttempts;
     }
 
-    // Server-only gameplay tunables that never leave the server: map generation
-    // (MapGenerationConfig), the per-mode rules table (GameModeConfigs) the active
-    // GameModeConfig is resolved from, and bot AI settings (BotAiConfig).
+    // Server-only gameplay tunables that never leave the server: map generation settings
+    // (MapGenerationConfig, whose resolved values do reach the clients through LoadLevelRpc), the
+    // per-mode rules table (GameModeConfigs) the active GameModeConfig is resolved from, and bot AI
+    // settings (BotAiConfig).
     [Serializable]
     [AutoStaticsCleanup]
     public partial struct ServerGameplayConfigComponent : IComponentData
@@ -147,6 +141,7 @@ namespace TanksKombat2.Server
                 StrafeChanceSkillFactor = 0.2f,
                 AttackChance = 0.8f,
                 AttackChanceSkillFactor = 0.2f,
+                AttackDistance = 15,
                 EscapeSearchRadius = 8,
                 EscapeAttempts = 12
             }

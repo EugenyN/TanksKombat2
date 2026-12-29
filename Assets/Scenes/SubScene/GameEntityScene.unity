@@ -194,6 +194,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TanksKombat2.Client.Authoring::ClientSettingsComponentAuthoring
   TileSetConfig: {fileID: 11400000, guid: f8e917cded0f1024894960ea76057fa9, type: 2}
+  CameraConfig: {fileID: 11400000, guid: 98f98afb04f1461aa5dcc7d4fdd1e06f, type: 2}
+  InputConfig: {fileID: 11400000, guid: 16a785ff3f7249b08fa9ff8370ade8fb, type: 2}
   PlayerColors:
   - {r: 0.972549, g: 0.21960784, b: 0, a: 1}
   - {r: 0, g: 0.47058824, b: 0.972549, a: 1}
@@ -203,6 +205,14 @@ MonoBehaviour:
   - {r: 0.7372549, g: 0.7372549, b: 0.7372549, a: 1}
   - {r: 0, g: 0.53333336, b: 0.53333336, a: 1}
   - {r: 0.53333336, g: 0.078431375, b: 0, a: 1}
+  - {r: 0.9764706, g: 0.84313726, b: 0.10980392, a: 1}
+  - {r: 1, g: 0.54901963, b: 0, a: 1}
+  - {r: 0.54901963, g: 0.9372549, b: 0.23529412, a: 1}
+  - {r: 0.4, g: 0.8784314, b: 0.7019608, a: 1}
+  - {r: 0.3529412, g: 0.7294118, b: 1, a: 1}
+  - {r: 0.54901963, g: 0.29803923, b: 1, a: 1}
+  - {r: 1, g: 0.5019608, b: 0.7490196, a: 1}
+  - {r: 0.9254902, g: 0.9254902, b: 0.9254902, a: 1}
 --- !u!114 &83804748
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -288,6 +298,7 @@ MonoBehaviour:
       EscapeChanceSkillFactor: 0.2
       AttackChance: 0.8
       AttackChanceSkillFactor: 0.2
+      AttackDistance: 15
       StrafeChance: 0.6
       StrafeChanceSkillFactor: 0.2
       EscapeSearchRadius: 8

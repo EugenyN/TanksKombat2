@@ -89,7 +89,7 @@ namespace TanksKombat2.Client
             {
                 for (int x = 0; x < sx; x++)
                 {
-                    int col = (int)levelData.LevelData[y * sx + x];
+                    int col = (int)levelData.GetTile(y * sx + x);
                     if (col > 2) col = 0;
 
                     float u0 = (col * tileSetConfig.TilePixelSize + UvPaddingPixels) * invW;

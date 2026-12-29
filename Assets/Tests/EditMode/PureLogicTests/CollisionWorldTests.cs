@@ -66,6 +66,7 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         {
             CollisionWorldTestSystem.Current = default;
             _world?.Dispose();
+            TestLevelBuilder.DisposeAll();
         }
 
         private Entity CreateCollider(int2 cell, CollisionFlags collidesWith, bool isTrigger = false, int networkId = NoOwner)

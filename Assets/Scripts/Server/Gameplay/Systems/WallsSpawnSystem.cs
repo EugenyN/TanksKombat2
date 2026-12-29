@@ -32,9 +32,9 @@ namespace TanksKombat2.Server
             var levelData = SystemAPI.GetSingleton<LevelDataComponent>();
 
             var positions = new NativeList<float3>(64, Allocator.Temp);
-            for (int i = 0; i < levelData.LevelData.Length; i++)
+            for (int i = 0; i < levelData.TileCount(); i++)
             {
-                if (levelData.LevelData[i].IsWall())
+                if (levelData.GetTile(i).IsWall())
                     positions.Add(LevelHelper.GridToWorld(levelData.GridPos(i)));
             }
 

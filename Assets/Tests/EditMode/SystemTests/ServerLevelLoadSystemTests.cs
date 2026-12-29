@@ -1,9 +1,13 @@
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using TanksKombat2.Server;
 using TanksKombat2.Shared;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.Scripting.LifecycleManagement;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace TanksKombat2.Tests.EditMode.SystemTests
 {
@@ -11,14 +15,15 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
     // deterministically per seed and always with a reachable region; custom maps are copied from the
     // baked blob. The level resolves the choices of the session settings (game mode, bot skill, theme)
     // and is built only once.
+    [NoAutoStaticsCleanup]
     public class ServerLevelLoadSystemTests
     {
         private const uint CaveSeed = 7;
 
-        private static readonly int2[] CaveMapSizes = { new int2(8, 6), new int2(10, 7), new int2(12, 8) };
+        private static readonly int2[] CaveMapSizes = { new int2(8, 6), new int2(10, 7), new int2(12, 8), new int2(16, 10) };
 
         // The presets of the shipped MapSizesConfig: every real cave map must be playable.
-        private static readonly int2[] ShippedMapSizes = { new int2(15, 10), new int2(19, 13), new int2(38, 26) };
+        private static readonly int2[] ShippedMapSizes = { new int2(15, 10), new int2(19, 13), new int2(38, 26), new int2(76, 52) };
 
         // The blob the baker produces: Alien is a Small (2x2) map, Arena a Large (2x3) one.
         private static readonly MapTile[] AlienCells =
@@ -29,7 +34,7 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
         {
             (MapSizePreset.Small, AlienCells), (MapSizePreset.Large, ArenaCells)
         };
-        private static readonly int2[] CustomMapSizes = { new int2(2, 2), new int2(2, 3), new int2(3, 3) };
+        private static readonly int2[] CustomMapSizes = { new int2(2, 2), new int2(2, 3), new int2(3, 3), new int2(4, 4) };
 
         private BlobAssetReference<CustomMapsData> _customMaps;
 
@@ -77,7 +82,7 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
 
         private static MapTile[] TilesOf(SystemTestWorld test, Entity level)
         {
-            return test.EntityManager.GetComponentData<LevelDataComponent>(level).LevelData.ToArray();
+            return TestLevelBuilder.TilesOf(test.EntityManager.GetComponentData<LevelDataComponent>(level));
         }
 
         private static MatchConfigComponent MatchConfigOf(SystemTestWorld test, Entity level)
@@ -110,6 +115,7 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
         [TestCase(MapType.SmallCave, MapSizePreset.Small)]
         [TestCase(MapType.LargeCave, MapSizePreset.Large)]
         [TestCase(MapType.ExtraLargeCave, MapSizePreset.ExtraLarge)]
+        [TestCase(MapType.RoyalCave, MapSizePreset.Royal)]
         public void CaveMap_HasTheSizeOfItsPresetAndIsBuiltOnlyOnce(MapType mapType, MapSizePreset preset)
         {
             using var test = CreateWorld(CaveMapSizes);
@@ -143,11 +149,28 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
         }
 
         [Test]
+        public void LevelSource_ReportsTheGenerationAndTheChecksumOfTheTiles()
+        {
+            using var test = CreateWorld(CaveMapSizes);
+            test.AccessSingleton<ServerSettingsComponent>().ValueRW.DefaultMatchConfig.MapType = MapType.RoyalCave;
+            var level = LoadLevel(test);
+
+            // What LoadLevelRpc tells the clients: the generation the server ran, seed included, and a
+            // checksum of what it got.
+            var source = test.EntityManager.GetComponentData<LevelSourceComponent>(level);
+            Assert.AreEqual(test.GetSingleton<ServerSettingsComponent>().DefaultGameplayConfig.MapGenerationConfig,
+                source.Generation, "The clients must run the very generation the server ran.");
+
+            using var tiles = new NativeArray<MapTile>(TilesOf(test, level), Allocator.Temp);
+            Assert.AreEqual(LevelHelper.ComputeChecksum(tiles), source.LevelChecksum);
+        }
+
+        [Test]
         public void CaveMap_AlwaysHasAReachableRegionOfAtLeastTenCells()
         {
             using var test = CreateWorld(ShippedMapSizes);
 
-            foreach (var mapType in new[] { MapType.SmallCave, MapType.LargeCave, MapType.ExtraLargeCave })
+            foreach (var mapType in new[] { MapType.SmallCave, MapType.LargeCave, MapType.ExtraLargeCave, MapType.RoyalCave })
             {
                 for (uint seed = 1; seed <= 200; seed++)
                 {
@@ -157,11 +180,32 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
                     var level = LoadLevel(test);
 
                     var levelData = test.EntityManager.GetComponentData<LevelDataComponent>(level);
-                    var reachableCells = test.EntityManager.GetComponentData<LevelReachableCellsComponent>(level).Cells;
-                    Assert.GreaterOrEqual(reachableCells.Length, 10, $"{mapType}, seed {seed}");
-                    for (var i = 0; i < reachableCells.Length; i++)
-                        Assert.IsTrue(levelData.IsWalkable(levelData.GridPos(reachableCells[i])),
-                            $"{mapType}, seed {seed}: cell {reachableCells[i]} is reachable but not walkable.");
+                    var reachableCellsComponent = test.EntityManager.GetComponentData<LevelReachableCellsComponent>(level);
+                    Assert.GreaterOrEqual(reachableCellsComponent.Count, 10, $"{mapType}, seed {seed}");
+
+                    // Every flagged cell is walkable and reported reachable, and nothing else is flagged.
+                    ref var flags = ref reachableCellsComponent.Flags;
+                    var flaggedCells = 0;
+                    for (var i = 0; i < flags.Length; i++)
+                    {
+                        Assert.AreEqual(flags[i] != 0, reachableCellsComponent.IsReachable(levelData.Size, levelData.GridPos(i)),
+                            $"{mapType}, seed {seed}: cell {i}.");
+                        if (flags[i] == 0)
+                            continue;
+
+                        flaggedCells++;
+                        Assert.IsTrue(levelData.IsWalkable(levelData.GridPos(i)),
+                            $"{mapType}, seed {seed}: cell {i} is reachable but not walkable.");
+                    }
+                    Assert.AreEqual(reachableCellsComponent.Count, flaggedCells,
+                        $"{mapType}, seed {seed}: the cell count differs from the flagged cells.");
+
+                    // A rank below the count names a cell of the region: the first, a middle and the last one here.
+                    foreach (var rank in new[] { 0, reachableCellsComponent.Count / 2, reachableCellsComponent.Count - 1 })
+                    {
+                        var cell = reachableCellsComponent.CellOfRank(levelData.Size, rank);
+                        Assert.IsTrue(reachableCellsComponent.IsReachable(levelData.Size, cell), $"{mapType}, seed {seed}: rank {rank}.");
+                    }
 
                     test.EntityManager.DestroyEntity(level);
                 }
@@ -250,6 +294,21 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
             Assert.AreEqual(CustomMaps[picked].preset, matchConfig.MapSizePreset);
             Assert.AreEqual(CustomMapSizes[(int)matchConfig.MapSizePreset],
                 test.EntityManager.GetComponentData<LevelDataComponent>(level).Size);
+        }
+
+        [Test]
+        public void CustomMap_OfAnotherSizeThanItsPreset_IsRefused()
+        {
+            // Alien is 2x2; a Small preset of 3x3 describes another map than the one baked.
+            var sizes = new[] { new int2(3, 3), CustomMapSizes[1], CustomMapSizes[2], CustomMapSizes[3] };
+            using var test = CreateWorld(sizes);
+            test.AccessSingleton<ServerSettingsComponent>().ValueRW.DefaultMatchConfig.MapType = MapType.Custom;
+
+            // The system group reports a system's exception as a log instead of throwing it on.
+            LogAssert.Expect(LogType.Exception, new Regex(@"The custom map Alien has 4 cells"));
+            test.Tick();
+
+            Assert.AreEqual(0, test.Count<LevelDataComponent>(), "No level comes out of cells and a size that disagree.");
         }
     }
 }

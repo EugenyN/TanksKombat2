@@ -5,6 +5,7 @@ using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Netcode;
 using Unity.Netcode.NetcodeTime;
+using Unity.Scripting.LifecycleManagement;
 using Unity.Transforms;
 
 namespace TanksKombat2.Tests.EditMode.SystemTests
@@ -14,6 +15,7 @@ namespace TanksKombat2.Tests.EditMode.SystemTests
     // a plain World, one fixed step per update. With WorldFlags.GameServer the systems take their
     // server-side branches (destroy, sent RPCs); with WorldFlags.GameClient their client-side ones
     // (hide, local events).
+    [NoAutoStaticsCleanup]
     internal sealed class PredictedGameplayWorld : SystemTestWorld
     {
         // One cell per tick, so bullets land on exact cell boundaries.

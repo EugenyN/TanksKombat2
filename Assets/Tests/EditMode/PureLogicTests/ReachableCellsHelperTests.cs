@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using TanksKombat2.Server;
 using TanksKombat2.Shared;
@@ -22,13 +23,21 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         private static readonly ushort[] LeftBlockIndices = { 6, 7, 12, 13 };
         private static readonly ushort[] RightBlockIndices = { 10, 11, 16, 17 };
 
-        private static LevelReachableCellsComponent ReachableCells(params ushort[] indices)
+        [TearDown]
+        public void TearDown()
         {
-            var reachableCells = new LevelReachableCellsComponent();
-            for (var i = 0; i < indices.Length; i++)
-                reachableCells.Cells.Add(indices[i]);
+            TestLevelBuilder.DisposeAll();
+        }
 
-            return reachableCells;
+        // A level of the given size without walls, whose reachable region is the given cells.
+        private static LevelReachableCellsComponent ReachableCells(int2 size, params ushort[] indices)
+        {
+            return TestLevelBuilder.ReachableCellsOf(TestLevelBuilder.BuildLevel(indices, OpenRows(size)));
+        }
+
+        private static string[] OpenRows(int2 size)
+        {
+            return Enumerable.Repeat(new string('.', size.x), size.y).ToArray();
         }
 
         private static LocalTransform OccupiesCell(int x, int y)
@@ -55,10 +64,11 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
             for (ushort index = 0; index < expected.Length; index++)
                 expected[index] = index;
 
-            var cells = ReachableCellsHelper.ComputeReachableCells(level);
+            using var tiles = TestLevelBuilder.CellsOf(level);
+            using var cells = ReachableCellsHelper.ComputeReachableCells(level.Size, tiles);
 
             Assert.AreEqual(25, cells.Length);
-            CollectionAssert.AreEquivalent(expected, cells.ToArray());
+            CollectionAssert.AreEquivalent(expected, cells.ToArray(Allocator.Temp));
         }
 
         [Test]
@@ -69,7 +79,8 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
                 ".....##....",
                 ".....##....");
 
-            var cells = ReachableCellsHelper.ComputeReachableCells(level);
+            using var tiles = TestLevelBuilder.CellsOf(level);
+            using var cells = ReachableCellsHelper.ComputeReachableCells(level.Size, tiles);
 
             Assert.AreEqual(15, cells.Length, "The left region (5x3) is larger than the right one (4x3).");
             for (var i = 0; i < cells.Length; i++)
@@ -84,7 +95,8 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
                 "...",
                 "...");
 
-            var cells = ReachableCellsHelper.ComputeReachableCells(level);
+            using var tiles = TestLevelBuilder.CellsOf(level);
+            using var cells = ReachableCellsHelper.ComputeReachableCells(level.Size, tiles);
 
             Assert.AreEqual(0, cells.Length);
         }
@@ -96,7 +108,8 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
                 "###",
                 "###");
 
-            var cells = ReachableCellsHelper.ComputeReachableCells(level);
+            using var tiles = TestLevelBuilder.CellsOf(level);
+            using var cells = ReachableCellsHelper.ComputeReachableCells(level.Size, tiles);
 
             Assert.AreEqual(0, cells.Length);
         }
@@ -107,8 +120,9 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
             var level = TestLevelBuilder.BuildLevel(FourBlocksMap);
             using var visited = new NativeHashSet<int>(16, Allocator.Temp);
             using var result = new NativeList<ushort>(16, Allocator.Temp);
+            using var tiles = TestLevelBuilder.CellsOf(level);
 
-            PathfindingHelper.FindReachableCells(level, new int2(0, 1), visited, result);
+            PathfindingHelper.FindReachableCells(level.Size, tiles, new int2(0, 1), visited, result);
 
             AssertAreEquivalentCells(LeftBlockIndices, result);
             Assert.AreEqual(4, visited.Count);
@@ -120,19 +134,86 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
             var level = TestLevelBuilder.BuildLevel(FourBlocksMap);
             using var visited = new NativeHashSet<int>(16, Allocator.Temp);
             using var result = new NativeList<ushort>(16, Allocator.Temp);
+            using var tiles = TestLevelBuilder.CellsOf(level);
 
-            PathfindingHelper.FindReachableCells(level, new int2(0, 1), visited, result);
+            PathfindingHelper.FindReachableCells(level.Size, tiles, new int2(0, 1), visited, result);
             Assert.AreEqual(4, result.Length);
             Assert.AreEqual(4, visited.Count);
 
             // Same block as before: the start itself is already visited, so nothing is collected.
-            PathfindingHelper.FindReachableCells(level, new int2(1, 2), visited, result);
+            PathfindingHelper.FindReachableCells(level.Size, tiles, new int2(1, 2), visited, result);
             Assert.AreEqual(0, result.Length, "A start inside an already visited region must collect nothing.");
             Assert.AreEqual(4, visited.Count, "Visited cells must not be counted twice.");
 
-            PathfindingHelper.FindReachableCells(level, new int2(4, 1), visited, result);
+            PathfindingHelper.FindReachableCells(level.Size, tiles, new int2(4, 1), visited, result);
             AssertAreEquivalentCells(RightBlockIndices, result);
             Assert.AreEqual(8, visited.Count);
+        }
+
+        [Test]
+        public void IsReachable_IsTrueOnlyForTheCellsOfTheRegion()
+        {
+            var size = new int2(4, 4);
+            var reachableCells = ReachableCells(size, 1, 5, 9);
+
+            Assert.IsTrue(reachableCells.IsReachable(size, new int2(1, 0)), "Cell 1.");
+            Assert.IsTrue(reachableCells.IsReachable(size, new int2(1, 1)), "Cell 5.");
+            Assert.IsTrue(reachableCells.IsReachable(size, new int2(1, 2)), "Cell 9.");
+            Assert.IsFalse(reachableCells.IsReachable(size, new int2(0, 0)), "Cell 0 is not in the region.");
+            Assert.IsFalse(reachableCells.IsReachable(size, new int2(3, 3)), "Cell 15 is not in the region.");
+        }
+
+        // Without the bounds check, x = -1 and x = Size.x would index a cell of the neighbouring row.
+        [TestCase(-1, 2)]
+        [TestCase(4, 2)]
+        public void IsReachable_OutsideTheRow_IsFalse(int x, int y)
+        {
+            var size = new int2(4, 4);
+            var reachableCells = ReachableCells(size, 7, 12); // the cells (x, y) would index unchecked
+
+            Assert.IsFalse(reachableCells.IsReachable(size, new int2(x, y)), $"Cell ({x}, {y}).");
+        }
+
+        [TestCase(-1, 0)]
+        [TestCase(0, -1)]
+        [TestCase(0, 4)]
+        public void IsReachable_OutsideTheLevel_IsFalse(int x, int y)
+        {
+            var size = new int2(4, 4);
+            var reachableCells = ReachableCells(size, 0, 15);
+
+            Assert.IsFalse(reachableCells.IsReachable(size, new int2(x, y)), $"Cell ({x}, {y}).");
+        }
+
+        [Test]
+        public void IsReachable_NoReachableCells_IsFalse()
+        {
+            var size = new int2(4, 4);
+            var reachableCells = ReachableCells(size);
+
+            Assert.AreEqual(0, reachableCells.Count);
+            Assert.IsFalse(reachableCells.IsReachable(size, new int2(2, 2)));
+        }
+
+        [Test]
+        public void Count_And_CellOfRank_RunThroughTheRegionInRowMajorOrder()
+        {
+            var size = new int2(4, 4);
+            var reachableCells = ReachableCells(size, 9, 1, 5); // given out of order
+
+            Assert.AreEqual(3, reachableCells.Count);
+            Assert.AreEqual(new int2(1, 0), reachableCells.CellOfRank(size, 0), "Cell 1.");
+            Assert.AreEqual(new int2(1, 1), reachableCells.CellOfRank(size, 1), "Cell 5.");
+            Assert.AreEqual(new int2(1, 2), reachableCells.CellOfRank(size, 2), "Cell 9.");
+        }
+
+        [Test]
+        public void CellOfRank_OfARankOutsideTheRegion_Throws()
+        {
+            var size = new int2(4, 4);
+            var reachableCells = ReachableCells(size, 1, 5);
+
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => reachableCells.CellOfRank(size, 2));
         }
 
         [Test]
@@ -140,7 +221,7 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         {
             var size = new int2(10, 10);
             var indices = new ushort[] { 1, 5, 9, 42, 77 };
-            var reachableCells = ReachableCells(indices);
+            var reachableCells = ReachableCells(size, indices);
             using var avoidTransforms = new NativeArray<LocalTransform>(new[] { OccupiesCell(-50, -50) }, Allocator.Temp);
 
             // Unity.Mathematics.Random rejects a zero seed, so the seeds start at one.
@@ -160,7 +241,7 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         {
             var size = new int2(4, 4);
             var freeCell = new int2(0, 0);
-            var reachableCells = ReachableCells(0, 15);
+            var reachableCells = ReachableCells(size, 0, 15);
             using var avoidTransforms = new NativeArray<LocalTransform>(new[] { OccupiesCell(3, 3) }, Allocator.Temp);
 
             var successCount = 0;
@@ -180,7 +261,7 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         [Test]
         public void TryFindSpawnPosition_NoReachableCells_ReturnsFalse()
         {
-            var reachableCells = ReachableCells();
+            var reachableCells = ReachableCells(new int2(4, 4));
             var rand = new Random(1234);
             using var avoidTransforms = new NativeArray<LocalTransform>(new[] { OccupiesCell(0, 0) }, Allocator.Temp);
 
@@ -195,7 +276,7 @@ namespace TanksKombat2.Tests.EditMode.PureLogicTests
         {
             // The only reachable cell is occupied, so every one of the five attempts hits it.
             var size = new int2(4, 4);
-            var reachableCells = ReachableCells(0);
+            var reachableCells = ReachableCells(size, 0);
             using var avoidTransforms = new NativeArray<LocalTransform>(new[] { OccupiesCell(0, 0) }, Allocator.Temp);
 
             for (uint seed = 1; seed <= 32; seed++)

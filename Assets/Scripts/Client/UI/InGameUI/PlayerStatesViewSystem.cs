@@ -7,6 +7,8 @@ using UnityEngine.InputSystem;
 namespace TanksKombat2.Client.UI
 {
     // Client presentation system: fills each player HUD entry from the player info buffer and tank state.
+    // When the buffer holds more entries than there are rows, PlayerStatusSelector decides who gets
+    // a row and the rest is summed up in the line under the rows.
     // Host only: reads each connected client's RTT from RttCollectorSystem living in the server/host
     // world (works for both binary-worlds and single-world host) and renders it in the player rows
     // when the ping display is toggled with the P hotkey. Bots and the host's own row have no
@@ -17,6 +19,7 @@ namespace TanksKombat2.Client.UI
     {
         private bool _showPing;
         private EntityQuery _tankQuery;
+        private readonly PlayerStatusSelector _selector = new();
 
         protected override void OnCreate()
         {
@@ -49,9 +52,16 @@ namespace TanksKombat2.Client.UI
                 tankData[ghostOwner.ValueRO.NetworkId] = new (tankState.ValueRO.Lives, tankState.ValueRO.Bullets);
 
             var buffer = SystemAPI.GetSingletonBuffer<PlayerInfoComponent>();
+            var hasTank = new NativeArray<bool>(buffer.Length, Allocator.Temp);
             for (var index = 0; index < buffer.Length; index++)
+                hasTank[index] = tankData.ContainsKey(buffer[index].NetworkId);
+
+            _selector.Select(buffer, hasTank, GetLocalNetworkId(), playerStatesView.SlotCount);
+
+            var rows = _selector.Rows;
+            for (var slot = 0; slot < rows.Count; slot++)
             {
-                var playerInfo = buffer[index];
+                var playerInfo = buffer[rows[slot]];
                 var color = settings.GetColor(playerInfo.ColorIndex);
                 int lives = 0;
                 int bullets = 0;
@@ -62,10 +72,22 @@ namespace TanksKombat2.Client.UI
                 }
 
                 int? pingMs = _showPing ? TryGetRtt(playerInfo.NetworkId) : null;
-                playerStatesView.SetPlayerInfo(index, playerInfo, color, lives, bullets, matchState.State, pingMs);
+                playerStatesView.SetPlayerInfo(slot, playerInfo, color, lives, bullets, matchState.State, pingMs);
             }
 
+            playerStatesView.SetHidden(rows.Count, _selector.HiddenCount, _selector.HiddenAliveCount);
+
             tankData.Dispose();
+            hasTank.Dispose();
+        }
+
+        // NetworkId of the local player, or Invalid when its connection is not there yet.
+        private int GetLocalNetworkId()
+        {
+            if (SystemAPI.TryGetSingletonEntity<LocalConnection>(out var localConnection))
+                return SystemAPI.GetComponent<NetworkId>(localConnection).Value;
+
+            return NetworkId.Invalid.Value;
         }
 
         // RTT measured by RttCollectorSystem in the server world (the collector system only exists

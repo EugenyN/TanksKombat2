@@ -17,7 +17,7 @@ A retro-style multiplayer tank battle game. Players control tanks, move across a
 
 * At its heart, **Tanks Kombat 2** is a short, high-tempo match fought on a small, fully visible arena. The arena is a **discrete grid**: the player moves their tank instantly, cell by cell - one button press equals one move. Skill lies in **reading the opponent**: their intentions, movement, and feints. Mastery means understanding the arena's lines of fire and distance, and knowing when to strike. When a tank runs **out of ammo**, the match turns into a chase-and-escape game: the unarmed player must survive long enough to find an ammo pickup. The last surviving tank wins the round; the match goes to the first player to win the configured number of rounds (default 3).
 
-* The game supports multiplayer for up to 8 players, as well as AI bots. The **Extra Large Cave** map is recommended for 8 players. A player can also join a match in **Spectator Mode**, observing the battle without participating.
+* The game supports multiplayer for up to 16 players, as well as AI bots. The **Extra Large Cave** map is recommended for 8 or more players. A player can also join a match in **Spectator Mode**, observing the battle without participating.
 
 * Several game modes that change the core rules are available:
 
